@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>没有门的敲门声</title>
+<meta name="claude:search" content="第一人称互动短篇：在一圈封闭的黑色走廊里行走，循着敲门声寻找一扇不存在的门。原文随脚步逐行浮现，可以拖动环顾、按住前行、敲墙；尽头的门缝透着光，走近就消失；走到最后，视角穿出屋顶，看见白色世界里一个闭合的黑环。黑白两色，只有敲门声是红色。也可称为步行模拟、互动小说、梦境场景。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap">
+<style>
+/* 每个梦：黑、白，加一种颜色。换梦只改 --one */
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--dim:#a3a3a0;--one:#e8281d}
+:root.out{color-scheme:light;--bg:#fff;--ink:#161616;--dim:#6b6b68}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:400 16px/1.6 Helvetica,Arial,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+button{font:inherit;color:inherit;background:var(--bg);border:0;padding:0 2px;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:.28em;text-decoration-thickness:1px;box-shadow:0 0 12px 8px var(--bg);user-select:none;-webkit-user-select:none;touch-action:none}
+button:hover,button.on{text-decoration-color:var(--one);text-decoration-thickness:3px}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+[hidden]{display:none!important}
+header{position:fixed;left:28px;top:22px;background:var(--bg);box-shadow:0 0 14px 12px var(--bg);pointer-events:none}
+h1{font-size:22px;line-height:1.3;font-weight:700;margin:0}
+header p{margin:0;color:var(--dim);font-size:15px}
+#line{position:fixed;left:28px;right:28px;bottom:96px;margin:0;pointer-events:none;font-weight:700;font-size:clamp(30px,6vw,60px);line-height:1.15;letter-spacing:-.03em}
+#line span{background:var(--bg);box-shadow:0 0 16px 12px var(--bg);opacity:0;transition:opacity .6s}
+#line.show span{opacity:1}
+nav{position:fixed;left:28px;right:28px;bottom:26px;display:flex;flex-wrap:wrap;gap:8px 30px;align-items:center}
+#how{margin:0;color:var(--dim);font-size:15px;background:var(--bg);box-shadow:0 0 12px 8px var(--bg)}
+#how:empty{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#all{display:inline-block;padding:9px 0;margin-bottom:-9px;color:var(--ink);font-size:15px;line-height:1.4;pointer-events:auto;text-underline-offset:.28em;text-decoration-thickness:1px}#all:hover{text-decoration-color:var(--one);text-decoration-thickness:3px}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="黑色的走廊"></canvas>
+<header><h1>没有门的敲门声</h1><p>梦，2019 年 9 月 22 日</p><a id="all" href="index.html">所有的梦</a></header>
+<p id="line" aria-live="polite"><span></span></p>
+<nav>
+<button id="go">走进去</button>
+<button id="walk" hidden>按住前行</button><button id="knock" hidden>敲墙</button><button id="again" hidden>再走一遍</button><button id="mute" hidden>静音</button>
+<p id="how"></p>
+</nav>
+<script src="three.min.js"></script>
+<script>
+{
+/* 原文，每走一段路浮现一行 */
+const LINES=['我听到了敲门声','“咚咚咚”','却没有门','连廊的缝隙','透进一丝曙光','还有血迹斑斑','尖叫入耳','却没有人','“咚咚咚”','敲门声愈发频繁而强烈','却没有门','我一路走去','每一面墙都仿佛一个囚笼','我在外面','尖叫与挣扎在里面','他们在求救','“咚咚咚”','却没有门','连续的墙组成了一座围城','光与自由在外面','我在里面','血迹也在里面','却没有人','也没有门'];
+const FIRST=4,STEP=7,LAST=LINES.length-1,SPOTS=5,CAGE=12,JOIN=18,SHUT=19,SILENT=22,WAVE=new Set([6,14,15]);
+/* 走廊是一个首尾相接、有屋顶的封闭方环 */
+const R=11,HALF=1.35,OUT=R+HALF,IN=R-HALF,H=4.4,T=.24,EYE=1.6,SPEED=2.4,PAD=.42;
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),rnd=(a,b)=>a+Math.random()*(b-a);
+const ONE=getComputedStyle(document.documentElement).getPropertyValue('--one').trim(),LINE='#e9e9e6',BLACK=new THREE.Color('#000'),WHITE=new THREE.Color('#fff');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,touch=matchMedia('(pointer:coarse)').matches;
+$('how').textContent=touch?'拖动画面环顾，按住文字前行。':'按住 W 或 ↑ 前行，拖动或按 ← → 环顾，空格键敲墙。';
+const START={d:0,i:-1,x:-7.5,z:-R,yaw:-Math.PI/2,pitch:.04,next:3,rise:0,rising:false,cage:0,spots:0,light:0,wave:0,step:0,door:1};
+const S=window.dream={on:false,t:0,...START};
+
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true})}
+catch(e){$('how').textContent='这个浏览器打不开 3D 画面，请换一个浏览器试试。';$('go').hidden=true;throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(66,1,.05,200);
+scene.background=new THREE.Color('#000');scene.fog=new THREE.FogExp2('#000',.05);cam.rotation.order='YXZ';
+const flat=(c,o)=>new THREE.MeshBasicMaterial({color:c,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,...o});
+const line=c=>new THREE.LineBasicMaterial({color:c});
+const seg=(pts,m)=>new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(...p))),m);
+
+/* 地面是一条环，不铺满中间 */
+const ring=new THREE.Shape();ring.moveTo(-OUT,-OUT);ring.lineTo(OUT,-OUT);ring.lineTo(OUT,OUT);ring.lineTo(-OUT,OUT);
+const hole=new THREE.Path();hole.moveTo(-IN,-IN);hole.lineTo(-IN,IN);hole.lineTo(IN,IN);hole.lineTo(IN,-IN);ring.holes.push(hole);
+const floor=new THREE.Mesh(new THREE.ShapeGeometry(ring),flat('#242424',{polygonOffsetFactor:3}));floor.rotation.x=-Math.PI/2;scene.add(floor);
+const roof=new THREE.Mesh(new THREE.ShapeGeometry(ring),flat('#0c0c0c',{side:THREE.DoubleSide}));roof.rotation.x=-Math.PI/2;roof.position.y=H+.01;scene.add(roof);
+
+const black=line(LINE),seam=line('#4b4b4b'),panels=[],slits=[],spots=[],lights=[],tint=['#121212','#1d1d1d'],rim=flat('#383838');
+const top=flat('#0c0c0c'),beamMat=new THREE.MeshBasicMaterial({color:'#f4f4f1',transparent:true,depthWrite:false}),spotMat=new THREE.MeshBasicMaterial({color:ONE,transparent:true,depthWrite:false,opacity:0});
+for(let k=0;k<4;k++){
+  const side=new THREE.Group();side.rotation.y=-k*Math.PI/2;scene.add(side);
+  const face=flat(tint[k%2]),edge=rim;
+  const wall=(n,len,z,dir)=>{const w=len/n,geo=new THREE.BoxGeometry(w,H,T),e=new THREE.EdgesGeometry(geo);for(let j=0;j<n;j++){const m=new THREE.Mesh(geo,[edge,edge,top,edge,face,face]);m.position.set(-len/2+w*(j+.5),H/2,z-dir*T/2);m.add(new THREE.LineSegments(e,seam));m.userData={side,z:m.position.z,dir,push:0};side.add(m);panels.push(m)}
+    const a=len/2,f=z+dir*.004;side.add(seg([[-a,.004,f],[a,.004,f],[-a,H-.01,f],[a,H-.01,f],[-a,0,f],[-a,H,f],[a,0,f],[a,H,f]],black))};
+  wall(12,OUT*2,-OUT,1);wall(10,IN*2,-IN,-1);
+  /* 一道缝，和它投在地上的光 */
+  const sx=OUT*2/12*(k%2?1:-1),slit=new THREE.Group();slit.position.set(sx,0,-OUT+.012);
+  slit.add(new THREE.Mesh(new THREE.PlaneGeometry(.2,H).translate(0,H/2,0),new THREE.MeshBasicMaterial({color:'#fff'})),seg([[-.1,0,.002],[-.1,H,.002],[.1,0,.002],[.1,H,.002]],black));side.add(slit);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-.1,0,0,.1,0,0,1.5,0,2*HALF,-.1,0,0,1.5,0,2*HALF,.7,0,2*HALF],3));
+  const beam=new THREE.Mesh(g,beamMat);beamMat.side=THREE.DoubleSide;beam.position.set(sx,.008,-OUT);side.add(beam);slits.push(slit);
+  /* 走廊尽头：一扇只有门缝透光的门，走近就灭 */
+  for(const x of [-R,R]){const m=new THREE.MeshBasicMaterial({color:'#fff',transparent:true,depthWrite:false,fog:false}),b=(w,h,px,py)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);q.position.set(px,py,0);d.add(q)},d=new THREE.Group();
+    b(.05,2.35,-.55,1.175);b(.05,2.35,.55,1.175);b(1.15,.05,0,2.35);b(1.05,.11,0,.055);
+    const spill=new THREE.BufferGeometry();spill.setAttribute('position',new THREE.Float32BufferAttribute([-.54,.02,0,-1.05,.02,3.2,.54,.02,0,.54,.02,0,-1.05,.02,3.2,1.05,.02,3.2],3));spill.setAttribute('color',new THREE.Float32BufferAttribute([1,1,1,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0],3));
+    const sm=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});d.add(new THREE.Mesh(spill,sm));
+    d.position.set(x,0,-OUT+.03);d.userData={m,sm};side.add(d);lights.push(d)}
+  /* 血迹：只是地上的几个红点 */
+  for(let j=0;j<16;j++){const r=Math.pow(Math.random(),2.2)*.13+.025,m=new THREE.Mesh(new THREE.CircleGeometry(r,28),spotMat);m.rotation.x=-Math.PI/2;m.position.set(sx+rnd(-1,1)*rnd(.4,6.5),.012,-R+rnd(-.95,.95));side.add(m);spots.push(m)}
+}
+
+/* 敲一下，那块墙板的边线变红，然后消失 */
+const doors=[0,1,2].map(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:ONE,transparent:true,depthWrite:false,fog:false}),b=(w,h,x,y)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);q.position.set(x,y,0);g.add(q)};b(.05,H,-.98,H/2);b(.05,H,.98,H/2);b(2.01,.05,0,H-.03);b(2.01,.05,0,.03);g.userData={m,a:0};g.visible=false;scene.add(g);return g});
+/* 尖叫：没有声音，只是一条颤动的红线 */
+const N=240,waves=[-OUT+.03,-IN-.03].map(z=>{const g=new THREE.BufferGeometry(),p=new Float32Array(N*6),ix=[];for(let j=0;j<N-1;j++)ix.push(j*2,j*2+1,j*2+2,j*2+1,j*2+3,j*2+2);g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setIndex(ix);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:ONE,side:THREE.DoubleSide,transparent:true,depthWrite:false}));m.frustumCulled=false;m.position.z=z;const o=new THREE.Group();o.add(m);scene.add(o);return{o,m,p,len:z<-R?OUT*2:IN*2}});
+/* 从上面看，你在哪里 */
+const me=new THREE.Mesh(new THREE.CircleGeometry(.62,40),new THREE.MeshBasicMaterial({color:ONE,transparent:true,opacity:0,fog:false,depthTest:false}));me.renderOrder=9;me.rotation.x=-Math.PI/2;scene.add(me);
+
+const size=()=>{renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
+
+/* ---------- 声音：指节敲在木头上，轻，不会越来越响 ---------- */
+let ac,master,muted=false;
+function sound(){if(ac){ac.resume();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=muted?0:.5;master.connect(ac.destination)}
+function tap(when,pos,vol){
+  if(!ac)return;const t=ac.currentTime+when,g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.004);g.gain.exponentialRampToValueAtTime(.0008,t+.13);
+  for(const [f,v] of [[215,1],[392,.35],[655,.12]]){const o=ac.createOscillator(),h=ac.createGain();o.frequency.setValueAtTime(f*1.06,t);o.frequency.exponentialRampToValueAtTime(f,t+.03);h.gain.value=v;o.connect(h);h.connect(g);o.start(t);o.stop(t+.16)}
+  if(pos&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pos;g.connect(p);p.connect(master)}else g.connect(master);
+}
+
+const sm3=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)},V=new THREE.Vector3(),fwd=()=>({x:-Math.sin(S.yaw),z:-Math.cos(S.yaw)}),pending=[];
+function pick(near){let best=null,score=1e9;const f=fwd();for(const m of panels){m.getWorldPosition(V);const dx=V.x-S.x,dz=V.z-S.z,d=Math.hypot(dx,dz),c=(dx*f.x+dz*f.z)/(d||1);if(Math.max(Math.abs(V.x),Math.abs(V.z))>R&&Math.abs(m.position.x)>R-.4)continue;let s;if(near)s=d-c*2.2;else{if(d<3.5||d>11||c<.45)continue;const same=Math.abs(V.x-S.x)<HALF+.5||Math.abs(V.z-S.z)<HALF+.5;if(!same)continue;s=Math.random()}if(s<score){score=s;best=m}}return best}
+let di=0;
+function knock(mine){
+  const m=pick(mine)||pick(true),u=m.userData,g=doors[di=(di+1)%3];
+  g.position.set(m.position.x,0,u.z+u.dir*(T/2+.02));g.rotation.set(0,u.dir>0?0:Math.PI,0);u.side.add(g);
+  m.getWorldPosition(V);const dx=V.x-S.x,dz=V.z-S.z,d=Math.hypot(dx,dz)||1,pan=clamp((dx*Math.cos(S.yaw)-dz*Math.sin(S.yaw))/d,-.8,.8),k=clamp(S.i/SILENT,0,1);
+  for(let n=0;n<3;n++){const w=n*(.26-k*.06);tap(w,mine?0:pan,mine?.5:.42/(1+d*.06));pending.push({t:S.t+w,m,g})}
+}
+const press=()=>{if(S.on||S.rising)knock(true)};
+
+/* ---------- 文字 ---------- */
+const L=$('line'),LT=L.firstElementChild;let hide;
+function say(i){
+  L.classList.remove('show');clearTimeout(hide);hide=setTimeout(()=>{LT.textContent=LINES[i];L.classList.add('show')},calm?0:320);
+  if(LINES[i].includes('咚'))S.next=.35;
+  if(i===LAST)setTimeout(()=>{if(S.on&&S.i===LAST)rise()},3200);
+}
+/* 结尾：升到上空，看见这是一个没有门的环 */
+const from={p:new THREE.Vector3(),q:new THREE.Quaternion()},to={p:new THREE.Vector3(),q:new THREE.Quaternion()},probe=new THREE.PerspectiveCamera();
+function rise(){S.on=false;S.rising=true;S.rise=0;walking=false;keys.clear();$('walk').hidden=true;$('how').textContent='';from.p.copy(cam.position);from.q.copy(cam.quaternion);me.position.set(S.x,H+.05,S.z);setTimeout(()=>{$('again').hidden=false},calm?0:6500)}
+function start(){sound();clearTimeout(hide);Object.assign(S,START);S.on=true;scene.background.copy(BLACK);document.documentElement.classList.remove('out');cam.fov=66;cam.updateProjectionMatrix();me.material.opacity=0;scene.fog.density=.05;LT.textContent='';L.classList.remove('show');$('go').hidden=$('again').hidden=true;$('walk').hidden=$('knock').hidden=$('mute').hidden=false;$('how').textContent='';document.activeElement.blur()}
+
+/* ---------- 操作 ---------- */
+const keys=new Set(),CTRL={KeyW:1,ArrowUp:1,KeyS:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,KeyA:1,KeyD:1};let walking=false,drag=null;
+addEventListener('keydown',e=>{if(e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return;if(S.on&&CTRL[e.code]){keys.add(e.code);e.preventDefault()}if((S.on||S.rising)&&e.code==='Space'){e.preventDefault();if(!e.repeat)press()}});
+addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();walking=false;$('walk').classList.remove('on')});
+const view=$('view');
+view.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};view.setPointerCapture(e.pointerId)});
+view.addEventListener('pointermove',e=>{if(!S.on||!drag||drag.id!==e.pointerId)return;const q=touch?.006:.004;S.yaw+=(e.clientX-drag.x)*q;S.pitch=clamp(S.pitch+(e.clientY-drag.y)*q,-.9,.9);drag.x=e.clientX;drag.y=e.clientY});
+for(const n of ['pointerup','pointercancel'])view.addEventListener(n,()=>drag=null);
+const wk=$('walk');wk.addEventListener('pointerdown',e=>{walking=true;wk.classList.add('on');wk.setPointerCapture(e.pointerId)});
+for(const n of ['pointerup','pointercancel','lostpointercapture'])wk.addEventListener(n,()=>{walking=false;wk.classList.remove('on')});
+wk.addEventListener('contextmenu',e=>e.preventDefault());
+$('knock').addEventListener('click',()=>{press();$('knock').blur()});$('go').addEventListener('click',start);$('again').addEventListener('click',start);
+$('mute').addEventListener('click',()=>{muted=!muted;if(master)master.gain.value=muted?0:.5;$('mute').textContent=muted?'开声音':'静音';$('mute').blur()});
+
+function move(dist,dt){
+  const f=fwd(),ox=S.x,oz=S.z,lim=OUT-PAD,inn=IN+PAD;let x=clamp(ox+f.x*dist,-lim,lim),z=clamp(oz+f.z*dist,-lim,lim);
+  if(Math.abs(x)<inn&&Math.abs(z)<inn){if(Math.abs(oz)>=inn)z=Math.sign(oz)*inn;else x=Math.sign(ox)*inn}
+  S.x=x;S.z=z;const gone=Math.hypot(x-ox,z-oz);
+  if(dist>0&&gone<dist*.75){ /* 撞墙时顺着走廊转过去 */
+    const bx=Math.abs(x-ox)<Math.abs(f.x*dist)*.5&&Math.abs(f.x)>.3;let tx=0,tz=0;
+    if(bx)tz=Math.abs(z)>inn&&Math.abs(x)>inn?-Math.sign(z):Math.sign(f.z)||1;else tx=Math.abs(x)>inn&&Math.abs(z)>inn?-Math.sign(x):Math.sign(f.x)||1;
+    let a=Math.atan2(-tx,-tz)-S.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));S.yaw+=clamp(a,-2.1*dt,2.1*dt)}
+  return gone}
+const seamA=new THREE.Color('#4b4b4b'),seamB=new THREE.Color('#d8d8d5');
+let last=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;S.t+=dt;
+  if(S.on){
+    if(keys.has('ArrowLeft')||keys.has('KeyA'))S.yaw+=1.7*dt;if(keys.has('ArrowRight')||keys.has('KeyD'))S.yaw-=1.7*dt;
+    let go=0;if(walking||keys.has('KeyW')||keys.has('ArrowUp'))go=1;else if(keys.has('KeyS')||keys.has('ArrowDown'))go=-.6;
+    if(go){const g=move(go*SPEED*dt,dt);S.d+=g;S.step+=g}
+    if(Math.min(LAST,Math.floor((S.d-FIRST)/STEP))>S.i)say(++S.i);
+    if(S.i<SILENT){S.next-=dt;if(S.next<=0){knock(false);S.next=6-clamp(S.i/SILENT,0,1)*3.6+rnd(0,1)}}
+  }
+  for(let n=pending.length;n--;)if(S.t>=pending[n].t){const q=pending.splice(n,1)[0];q.m.userData.push=.035;q.g.userData.a=1}
+  const e=Math.min(1,dt*1.1),to1=(k,v)=>S[k]+=(v-S[k])*e;
+  to1('cage',S.i>=CAGE&&S.i<JOIN?1:0);to1('spots',S.i>=SPOTS?1:0);to1('light',S.i>=3&&S.i<SHUT?1:0);to1('wave',S.on&&WAVE.has(S.i)?1:0);
+  seam.color.copy(seamA).lerp(seamB,S.cage);
+  for(const m of panels){const u=m.userData;u.push*=Math.pow(.002,dt);m.position.z=u.z+u.dir*u.push;m.scale.x=1-.3*S.cage}
+  for(const g of doors){const u=g.userData;u.a*=Math.pow(.42,dt);u.m.opacity=u.a;g.visible=u.a>.02}
+  to1('door',S.i>=JOIN||S.rising?0:1);for(const g of lights){g.getWorldPosition(V);const u=g.userData,a=S.door*sm3(3.6,8,Math.hypot(V.x-S.x,V.z-S.z));u.m.opacity=a;u.sm.opacity=a*.95;g.visible=a>.01}
+  spotMat.opacity=S.spots;for(const q of spots)q.visible=S.spots>.02;
+  beamMat.opacity=S.light;for(const q of slits){q.scale.x=Math.max(.02,S.light);q.visible=S.light>.03}
+  const k=Math.abs(S.x)>Math.abs(S.z)?(S.x>0?1:3):(S.z>0?2:0);
+  for(const w of waves){w.o.visible=S.wave>.02;if(!w.o.visible)continue;w.o.rotation.y=-k*Math.PI/2;w.m.material.opacity=S.wave;const tt=calm?0:S.t;
+    for(let j=0;j<N;j++){const x=-w.len/2+w.len*j/(N-1),env=.12+.88*Math.pow(Math.abs(Math.sin(x*.42+tt*.8)),2),y=1.75+S.wave*env*(.34*Math.sin(x*9+tt*17)+.2*Math.sin(x*23-tt*29));w.p.set([x,y-.014,0,x,y+.014,0],j*6)}w.m.geometry.attributes.position.needsUpdate=true}
+  if(S.rising){
+    S.rise=calm?1:Math.min(1,S.rise+dt/7);const r=S.rise,s=r*r*r*(r*(r*6-15)+10),far=1.02/Math.min(1,cam.aspect*.86);
+    to.p.set(30*far,40*far,30*far);probe.position.copy(to.p);probe.lookAt(0,1,0);to.q.copy(probe.quaternion);
+    cam.position.lerpVectors(from.p,to.p,s);cam.position.y=from.p.y+(to.p.y-from.p.y)*Math.pow(s,.7);cam.quaternion.slerpQuaternions(from.q,to.q,clamp(s*1.35,0,1));
+    cam.fov=66-34*s;cam.updateProjectionMatrix();const o=sm3(H-.3,H+2.2,cam.position.y);scene.background.lerpColors(BLACK,WHITE,o);document.documentElement.classList.toggle('out',o>.5);scene.fog.density=.05*(1-o);if(o>.99)scene.fog.density=0;me.material.opacity=clamp(s*2-.5,0,1);
+  }else{cam.position.set(S.x,EYE+(calm?0:Math.sin(S.step/.8*Math.PI)*.018),S.z);cam.rotation.set(S.pitch,S.yaw,0)}
+  renderer.render(scene,cam);
+}
+requestAnimationFrame(frame);
+}
+</script>
+<script>document.getElementById('all').addEventListener('click',e=>{if(window.name==='dream'&&parent!==self){e.preventDefault();parent.postMessage('all-dreams','*')}})</script>
+</body>
+</html>
