@@ -32,6 +32,7 @@ nav{position:fixed;left:28px;right:28px;bottom:22px;display:flex;flex-wrap:wrap;
 <header><h1>原来我真的拥有一片海</h1><p>梦，2019 年 9 月 2 日</p><a id="all" href="index.html">所有的梦</a></header>
 <p id="line" aria-live="polite"><span></span></p>
 <nav><button id="go">伸手</button><button id="do" hidden></button><button id="again" hidden>再等一遍</button><button id="zin" hidden>放大</button><button id="zout" hidden>缩小</button><button id="mute" hidden>静音</button><p id="how"></p></nav>
+<script>/* 离开时马上放掉 3D 画布；万一画布丢了，自己重开一次 */(()=>{const L=[],g=HTMLCanvasElement.prototype.getContext;let bye=0;HTMLCanvasElement.prototype.getContext=function(t,...a){const c=g.call(this,t,...a);if(c&&/webgl/.test(t)&&!L.includes(c)){L.push(c);this.addEventListener('webglcontextlost',()=>{if(bye)return;setTimeout(()=>{if(bye||!c.isContextLost())return;try{const k='gl-again',n=+sessionStorage.getItem(k)||0;if(Date.now()-n<60000)return;sessionStorage.setItem(k,Date.now());location.reload()}catch(e){}},1500)})}return c};addEventListener('pagehide',()=>{bye=1;L.forEach(c=>{const e=c.getExtension('WEBGL_lose_context');if(e)e.loseContext()})});addEventListener('pageshow',e=>{if(e.persisted)location.reload()})})()</script>
 <script src="three.min.js"></script>
 <script>
 {

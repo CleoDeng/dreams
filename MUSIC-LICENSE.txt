@@ -1,0 +1,18 @@
+《黑白电影与猫》和《颠倒的教室》里的配乐 / Music in "m058" and "y032"
+
+曲子都早已进入公有领域。乐谱来自 Mutopia Project (https://www.mutopiaproject.org)，
+配器、演奏速度和老唱片的音色是为这个梦重新做的，乐器音色用 FluidR3 GM（MIT 许可，Frank Wen）。
+
+- Johann Strauss II, The Blue Danube Waltz, Op. 314 (main theme)
+  乐谱排版与改编 Nikos Kouremenos，CC BY-SA 4.0；本录音 music/danube.js 同样以 CC BY-SA 4.0 提供，有改动
+- Frédéric Chopin, Nocturne Op. 9 No. 2
+  乐谱排版 Renato Biolcati Rinaldi，CC BY-SA 4.0；本录音 music/nocturne.js 同样以 CC BY-SA 4.0 提供，有改动
+- Johannes Brahms, Waltz Op. 39 No. 15      乐谱 CC0，Brian D. Rude
+- Frédéric Chopin, Prelude Op. 28 No. 4     乐谱 CC0，Magnus Lewis-Smith
+- Frédéric Chopin, Waltz Op. 69 No. 2       乐谱 CC0，Roland Goretzki
+- Robert Schumann, Träumerei, Op. 15 No. 7  乐谱 CC0，Ying-Chun Liu
+- Scott Joplin, Bethena, A Concert Waltz       乐谱 CC0，Magnus Lewis-Smith（《颠倒的教室》）
+- Frédéric Chopin, Waltz Op. 69 No. 2 双钢琴改编  乐谱 CC0，Roland Goretzki（《颠倒的教室》 music/waltz2.js）
+- Erik Satie, Gymnopédie No. 1              乐谱 CC0，Evin Robertson
+
+CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
