@@ -21,7 +21,7 @@ r007-kit.js 里的家具和物件 / Props in r007-kit.js（《荒野中的画室
 - Anvol：Persian Rug（Anvol, Inc. (built from code)，CC0-1.0）
 
 
-m021-kit.js 里的家具和物件 / Props in m021-kit.js（《又大又便宜》）
+m021-kit.js 里的家具和物件 / Props in m021-kit.js（《百目》）
 
 减面、压成几档灰，全部是 CC0。All CC0, decimated and flattened to greys.
 收集自 https://github.com/ChrisWu132/real-3d-models
@@ -47,7 +47,7 @@ m111-kit.js 里的房子、灯塔、码头配件和海里的东西 / Props in m1
 - Poly Haven（polyhaven.com）：island_tree_01、island_tree_02、tree_small_02、bronze_whale_statue、dutch_ship_medium、modular_wooden_pier、treasure_chest、lambis_shell、fishermans_hat、Barrel_01、wooden_crate_01、wooden_crate_02、Lantern_01、namaqualand_boulder_02、namaqualand_boulder_03、namaqualand_boulder_04、namaqualand_boulder_06、coast_rocks_05、rock_moss_set_02、rock_07
 - Mint：Lighthouse、Family House、Medieval House、Farmhouse、Wooden Cabin、Garden Shed、Octopus、Wooden Row Boat、Coiled Rope、Ship Anchor
 
-m186-kit.js 里宿舍、走廊和楼下的东西 / Props in m186-kit.js（《不在20后，也不在22前》）
+m186-kit.js 里宿舍、走廊和楼下的东西 / Props in m186-kit.js（《21层》）
 
 减面、压成几档灰，全部是 CC0。电梯轿厢、整栋楼、上床下桌、衣服被子是自己搭的；远看时的小人由上面写到的角色减面得来，许可相同。All CC0, decimated and flattened to greys; the lift car, the tower, the loft beds and the cloth are our own; the small distant figures are decimated from the characters listed above, under the same licence.
 收集自 https://github.com/ChrisWu132/real-3d-models

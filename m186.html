@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>不在20后，也不在22前</title>
+<title>21层</title>
 <meta name="claude:search" content="第一人称互动短篇：站在一部白色线稿的宿舍电梯里，所有楼层按键都是打乱的高等数学公式，你要找的是 21 层。点按键乘电梯、按求助键、坐在地上等人，原文逐行浮现，最后看见整栋楼剖开的立体模型，可以放大到每个房间，看里面的小人各做各的事。黑白两色，只有 21 层是蓝色。也可称为互动小说、解谜小品、梦境场景。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap">
@@ -32,7 +32,7 @@ nav{position:fixed;left:28px;right:28px;bottom:22px;display:flex;flex-wrap:wrap;
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="电梯。用方向键选择按键，回车按下。"></canvas>
-<header><h1>不在20后，也不在22前</h1><p>梦，2023 年 5 月 29 日</p><a id="all" href="index.html">所有的梦</a></header>
+<header><h1>21层</h1><p>梦，2023 年 5 月 29 日</p><a id="all" href="index.html">所有的梦</a></header>
 <p id="line" aria-live="polite"><span></span></p>
 <nav><button id="go">走进去</button><button id="again" hidden>再坐一遍</button><button id="zin" hidden>放大</button><button id="zout" hidden>缩小</button><button id="mute" hidden>静音</button><p id="how">按墙上的按键等电梯，拖动可以环顾。</p></nav>
 <script>/* 离开时马上放掉 3D 画布；万一画布丢了，自己重开一次 */(()=>{const L=[],g=HTMLCanvasElement.prototype.getContext;let bye=0;HTMLCanvasElement.prototype.getContext=function(t,...a){const c=g.call(this,t,...a);if(c&&/webgl/.test(t)&&!L.includes(c)){L.push(c);this.addEventListener('webglcontextlost',()=>{if(bye)return;setTimeout(()=>{if(bye||!c.isContextLost())return;try{const k='gl-again',n=+sessionStorage.getItem(k)||0;if(Date.now()-n<60000)return;sessionStorage.setItem(k,Date.now());location.reload()}catch(e){}},1500)})}return c};addEventListener('pagehide',()=>{bye=1;L.forEach(c=>{const e=c.getExtension('WEBGL_lose_context');if(e)e.loseContext()})});addEventListener('pageshow',e=>{if(e.persisted)location.reload()})})()</script>
