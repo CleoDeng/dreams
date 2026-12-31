@@ -1,0 +1,57 @@
+people.js 里的人物 / Figures in people.js
+
+由 VRoid Studio 官方示例模型改编（pixiv Inc.）：拆分、剪裁、减面、去掉五官，重新搭配衣服和头发，重做姿势和走路。
+Adapted from the VRoid Studio sample models by pixiv Inc.
+
+- Sendagaya Shino（头发、脸型）、Sakurada Fumiriya（身体、衣服、头发）   CC0
+- AvatarSample_A（头发、脸型）、AvatarSample_C（身体、衣服、头发）   按 VRoid 示例模型的使用条件使用，不是 CC0
+  https://vroid.pixiv.help/hc/en-us/articles/4402394424089
+
+因此 people.js 整体不是 CC0，请不要单独拿去再分发或出售。
+people.js as a whole is not CC0; please do not redistribute or sell it on its own.
+
+
+r007-kit.js 里的家具和物件 / Props in r007-kit.js（《荒野中的画室》）
+
+减面、压成几档灰，全部是 CC0。All CC0, decimated and flattened to greys.
+收集自 https://github.com/ChrisWu132/real-3d-models
+
+- Poly Haven（polyhaven.com）：Chandelier_03、Sofa_01、sofa_02、ArmChair_01、gothic_coffee_table、ornate_mirror_01、ClassicConsole_01、marble_bust_01、vintage_grandfather_clock_01、WoodenTable_01、wine_bottles_01、brass_goblets、brass_candleholders、industrial_wall_sconce、hanging_industrial_lamp、GothicCabinet_01、horse_statue_01、lion_head、fancy_picture_frame_01、fancy_picture_frame_02、steel_frame_shelves_01、worn_metal_rack、cleaner_tin_01、can_rusted、spray_paint_bottles、wooden_stool_01、metal_stool_02、tool_cart、wooden_ladder、caged_hanging_light、wooden_bucket_01、gothic_statue、plunger、trashbag、metal_trash_can、cardboard_box_01、old_tyre、mousetrap、bleach_bottle、drain_cleaner、rubber_duck_toy、rubber_boots、Television_01、boombox、vintage_suitcase、compost_bags、plastic_crate_01、wooden_broom、street_rat、wooden_crate_01、large_castle_door、exterior_aircon_unit、street_lamp_01、boulder_01、namaqualand_boulder_02、dead_tree_trunk_02、modular_industrial_pipes_01
+- Mint（AI 生成，mint.gg）：Stone Fireplace、Stone Column、Painting Easel、Dress Form Mannequin、Wooden Workbench、White Porcelain Toilet、Pedestal Bathroom Sink、Toilet Paper Roll、Umbrella、Stack of Books、Typewriter、Teddy Bear、Wooden Fence、Mailbox
+- Anvol：Persian Rug（Anvol, Inc. (built from code)，CC0-1.0）
+
+
+m021-kit.js 里的家具和物件 / Props in m021-kit.js（《又大又便宜》）
+
+减面、压成几档灰，全部是 CC0。All CC0, decimated and flattened to greys.
+收集自 https://github.com/ChrisWu132/real-3d-models
+
+- Poly Haven（polyhaven.com）：Chandelier_01、Chandelier_02、ClassicNightstand_01、GothicBed_01、GothicCommode_01、GreenChair_01、Rockingchair_01、exterior_aircon_unit、alarm_clock_01、antique_ceramic_vase_01、bananas、brass_pan_01、brass_pot_01、brass_pot_02、brass_vase_03、cardboard_box_01、ceramic_vase_01、ceramic_vase_02、ceramic_vase_04、chess_set、chinese_console_table、coffee_table_round_01、dustpan、electric_stove、fancy_picture_frame_01、fancy_picture_frame_02、food_apple_01、food_pears_asian_01、garden_hose_wall_mounted_01、hanging_picture_frame_03、jug_01、long_life_food、mantel_clock_01、mid_century_lounge_chair、modern_ceiling_lamp_01、ornate_mirror_01、painted_wooden_cabinet_02、painted_wooden_chair_02、planter_box_02、plastic_monobloc_chair_01、pot_enamel_01、potted_plant_01、potted_plant_02、potted_plant_04、round_wooden_table_01、russian_food_cans_01、side_table_tall_01、sofa_03、standing_picture_frame_02、street_lamp_01、throw_pillows_01、utility_box_01、vintage_cabinet_01、vintage_electric_kettle、vintage_microwave、vintage_telephone_wall_clock、wall_clock、watering_can_metal_01、wicker_basket_01、wicker_basket_02、wooden_broom、wooden_bucket_01、wooden_candlestick、wooden_crate_01、wooden_cutting_board、wooden_display_shelves_01、wooden_ladder、wooden_stool_02
+- Mint（AI 生成，mint.gg）：Crusty Bread Loaf、Teapot、Desk Globe、Toaster、Glass Jar、Fedora Hat、Stainless Steel Kitchen Sink、Milk Carton、Modern Floor Lamp、Pair of Shoes、Outdoor Park Bench、Refrigerator、Classic Roadster Bicycle、Mailbox、Stack of Books、Front Load Washing Machine、Wheelie Bin
+- Anvol：Ceramic Coffee Mug、Persian Rug（Anvol, Inc. (built from code)，CC0-1.0）
+
+
+m140-kit.js 里的树、石头和船上的配件 / Props in m140-kit.js（《驶离岸边》）
+
+减面、压成几档灰，全部是 CC0。船身、舱房和下层是自己搭的。All CC0, decimated and flattened to greys; the ship itself is our own model.
+收集自 https://github.com/ChrisWu132/real-3d-models
+
+- Poly Haven（polyhaven.com）：island_tree_01、island_tree_02、jacaranda_tree、tree_small_02、namaqualand_boulder_02、namaqualand_boulder_03、namaqualand_boulder_04、namaqualand_boulder_05、namaqualand_boulder_06、rock_07、rock_09、coast_rocks_05、rock_moss_set_01、rock_moss_set_02、dead_tree_trunk、life_jacket、Barrel_01、wooden_crate_01、wooden_crate_02、Lantern_01、caged_hanging_light、korean_fire_extinguisher_01、plastic_crate_01、vintage_suitcase
+- Mint：Ship Anchor、Wooden Row Boat、Pair of Shoes、Modern Floor Lamp
+
+m111-kit.js 里的房子、灯塔、码头配件和海里的东西 / Props in m111-kit.js（《原来我真的拥有一片海》）
+
+减面、压成几档灰，全部是 CC0。海块、岩壁、码头的石座和平台、鱼、珊瑚、云是自己搭的。All CC0, decimated and flattened to greys; the block of sea, the cliffs, the pier's base and decks, the fish, the corals and the cloud are our own.
+收集自 https://github.com/ChrisWu132/real-3d-models
+
+- Poly Haven（polyhaven.com）：island_tree_01、island_tree_02、tree_small_02、bronze_whale_statue、dutch_ship_medium、modular_wooden_pier、treasure_chest、lambis_shell、fishermans_hat、Barrel_01、wooden_crate_01、wooden_crate_02、Lantern_01、namaqualand_boulder_02、namaqualand_boulder_03、namaqualand_boulder_04、namaqualand_boulder_06、coast_rocks_05、rock_moss_set_02、rock_07
+- Mint：Lighthouse、Family House、Medieval House、Farmhouse、Wooden Cabin、Garden Shed、Octopus、Wooden Row Boat、Coiled Rope、Ship Anchor
+
+m186-kit.js 里宿舍、走廊和楼下的东西 / Props in m186-kit.js（《不在20后，也不在22前》）
+
+减面、压成几档灰，全部是 CC0。电梯轿厢、整栋楼、上床下桌、衣服被子是自己搭的；远看时的小人由上面写到的角色减面得来，许可相同。All CC0, decimated and flattened to greys; the lift car, the tower, the loft beds and the cloth are our own; the small distant figures are decimated from the characters listed above, under the same licence.
+收集自 https://github.com/ChrisWu132/real-3d-models
+
+- Poly Haven（polyhaven.com）：island_tree_01、island_tree_02、tree_small_02、SchoolChair_01、classic_laptop、desk_lamp_arm_01、boombox、potted_plant_02、potted_plant_04、watering_can_metal_01、football、throw_pillows_01、vintage_electric_kettle、strawberry_chocolate_cake、wooden_bowl_02、chess_set、wooden_stool_02、wooden_ladder、lightbulb_01、korean_fire_extinguisher_01、fire_alarm、concrete_cat_statue、wooden_broom、cardboard_box_01、filmstrip_projector_8mm、wicker_basket_02、plastic_monobloc_chair_01、wooden_bucket_01、utility_box_02、plastic_thermos、trashbag、round_wooden_table_01、metal_trash_can
+- Mint：Office Desk Chair、Desktop Computer Monitor、Mechanical Keyboard、Headphones、Stack of Books、School Backpack、Hiking Backpack、Pair of Shoes、Wall Air Conditioner、Acoustic Guitar、Electric Guitar、Dumbbell、Painting Easel、Potted Lucky Bamboo、Teddy Bear、Front Load Washing Machine、Milk Carton、Brass Telescope、Orange Fruit、Snare Drum、Trail Bicycle、Classic Roadster Bicycle、Outdoor Park Bench、Rabbit、Golden Retriever Dog、Satellite Dish、Whiteboard、Desk Globe、Umbrella、Bus Stop Shelter、Modern Smartphone、Paper Coffee Cup、Pizza、Modern Floor Lamp、Trophy Cup、Wheelie Bin
+- Anvol：Ceramic Coffee Mug

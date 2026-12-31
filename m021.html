@@ -38,6 +38,9 @@ nav{position:fixed;left:28px;right:28px;bottom:22px;display:flex;flex-wrap:wrap;
 <nav><button id="go">走进去</button><button id="walk" hidden>按住前行</button><button id="again" hidden>再租一遍</button><button id="zin" hidden>放大</button><button id="zout" hidden>缩小</button><button id="mute" hidden>静音</button><p id="how"></p></nav>
 <script>/* 离开时马上放掉 3D 画布；万一画布丢了，自己重开一次 */(()=>{const L=[],g=HTMLCanvasElement.prototype.getContext;let bye=0;HTMLCanvasElement.prototype.getContext=function(t,...a){const c=g.call(this,t,...a);if(c&&/webgl/.test(t)&&!L.includes(c)){L.push(c);this.addEventListener('webglcontextlost',()=>{if(bye)return;setTimeout(()=>{if(bye||!c.isContextLost())return;try{const k='gl-again',n=+sessionStorage.getItem(k)||0;if(Date.now()-n<60000)return;sessionStorage.setItem(k,Date.now());location.reload()}catch(e){}},1500)})}return c};addEventListener('pagehide',()=>{bye=1;L.forEach(c=>{const e=c.getExtension('WEBGL_lose_context');if(e)e.loseContext()})});addEventListener('pageshow',e=>{if(e.persisted)location.reload()})})()</script>
 <script src="three.min.js"></script>
+<script src="people.js"></script>
+<script src="school.js"></script>
+<script src="m021-kit.js"></script>
 <script>
 {
 /* 原文 */
@@ -53,7 +56,7 @@ const WALLS=[
   [1,.6,7,.6,[]],
   /* 厨房旁的储物角，要绕过一道隔板才进得去：全屋唯一看不见的地方 */
   [1,2.4,2.9,2.4,[]],[2.9,1.5,2.9,2.4,[]],[3.75,.6,3.75,1.75,[]]];
-const CH=2.8,TH=.16,RAD=.26,DOOR=[-3.5,5,-2.4,5],EYE=1.58,X=7,Z=5,FAR=6.2,LV=3;
+const CH=3.1,TH=.16,RAD=.26,DOOR=[-3.5,5,-2.4,5],EYE=1.58,X=7,Z=5,FAR=6.2,LV=3;
 /* 对面的人站在哪：x, z, 哪一面 */
 const SPOTS=[...[-9,-6,-3,0,3,6,9].map(x=>[x,-Z-FAR,0]),...[-7,-4,-1,2,5,8].map(z=>[-X-FAR,z,1]),...[-7,-4,-1,2,5,8].map(z=>[X+FAR,z,2]),...[-8.5,-6,3,5.5,8].map(x=>[x,Z+FAR+1,3])];
 
@@ -93,74 +96,185 @@ const box=(x0,x1,y0,y1,z0,z1,m=LIGHT,edge=E,p=scene)=>{
   const f=(a,b,c)=>[a?x1:x0,b?y1:y0,c?z1:z0];for(const [u,v] of [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]])edge.push(f(u&1,u&2,u&4),f(v&1,v&2,v&4));
 };
 
+/* ---------- 搭东西用的一套工具，和现成的模型 ---------- */
+const RK=(()=>{const {sin,cos,PI,hypot,abs}=Math,V3=THREE.Vector3,ZN={H:{paper:new THREE.Color('#fff'),ink:new THREE.Color(INK)}};ZN.P=ZN.H;
+const mats=new Map(),mk=(k,t,m)=>{if(!mats.has(k)){const q=m();q.tone=t;q.color.copy(ZN.H.paper).lerp(ZN.H.ink,t);mats.set(k,q)}return mats.get(k)},tone=t=>mk('f'+t,t,()=>new THREE.MeshBasicMaterial({side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})),pen=t=>mk('l'+t,t,()=>new THREE.LineBasicMaterial());
+function kit(g,Z){const F={},L=[],f=[];const k={g,F,L,f,
+ tri(t,...v){(F[t]=F[t]||[]).push(...v)},
+ quad(t,a,b,c,d,line){k.tri(t,...a,...b,...c,...a,...c,...d);if(line)(line===2?f:L).push(...a,...b,...b,...c,...c,...d,...d,...a)},
+ box(x0,x1,y0,y1,z0,z1,t=.04,line=1){const P=(i,j,l)=>[i?x1:x0,j?y1:y0,l?z1:z0];k.quad(t,P(0,1,0),P(1,1,0),P(1,1,1),P(0,1,1));k.quad(t,P(0,0,0),P(1,0,0),P(1,0,1),P(0,0,1));const s=+(t+.05).toFixed(2),e=+(t+.1).toFixed(2);for(const l of [0,1])k.quad(s,P(0,0,l),P(1,0,l),P(1,1,l),P(0,1,l));for(const i of [0,1])k.quad(e,P(i,0,0),P(i,0,1),P(i,1,1),P(i,1,0));if(line){const q=line===2?f:L;for(const a of [0,1])for(const b of [0,1])q.push(...P(0,a,b),...P(1,a,b),...P(a,0,b),...P(a,1,b),...P(a,b,0),...P(a,b,1))}},
+ /* 杆：近看有粗细的线 */
+ bar(a,b,r=.03,t=1){const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=hypot(...d)||1,n=d.map(v=>v/l),u=abs(n[1])>.8?[1,0,0]:[0,1,0],p=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]],pl=hypot(...p),e=p.map(v=>v/pl*r),q=[n[1]*e[2]-n[2]*e[1],n[2]*e[0]-n[0]*e[2],n[0]*e[1]-n[1]*e[0]],C=[e,q,e.map(v=>-v),q.map(v=>-v)];for(let i=0;i<4;i++){const c=C[i],o=C[(i+1)%4],A=(m,w)=>m.map((v,j)=>v+w[j]);k.quad(t,A(a,c),A(a,o),A(b,o),A(b,c))}},
+ /* 旋转体：沿某轴 */
+ lathe(c,pr,t=.06,n=20,ax=1,rings=1){const P=(r,h,i)=>{const a=i/n*2*PI,x=cos(a)*r,z=sin(a)*r,v=ax===1?[x,h,z]:ax===0?[h,x,z]:[x,z,h];return v.map((q,j)=>q+c[j])};for(let s=0;s<pr.length;s++)for(let i=0;i<n;i++){const [r,h]=pr[s];if(rings)L.push(...P(r,h,i),...P(r,h,i+1));if(s)k.quad(+(t+(i*2<n?0:.05)).toFixed(2),P(pr[s-1][0],pr[s-1][1],i),P(pr[s-1][0],pr[s-1][1],i+1),P(r,h,i+1),P(r,h,i))}},
+ ring(c,r,ax=1,q=L,n=24){for(let i=0;i<n;i++)for(const j of [i,i+1]){const a=j/n*2*PI,x=cos(a)*r,z=sin(a)*r;q.push(...(ax===1?[x,0,z]:ax===0?[0,x,z]:[x,z,0]).map((v,m)=>v+c[m]))}},
+ disc(c,r,t,ax=1,n=24){for(let i=0;i<n;i++){const P=j=>{const a=j/n*2*PI,x=cos(a)*r,z=sin(a)*r;return(ax===1?[x,0,z]:ax===0?[0,x,z]:[x,z,0]).map((v,m)=>v+c[m])};k.tri(t,...c,...P(i),...P(i+1))}},
+ done(){const G=a=>{const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(a,3));return q};for(const t in F)g.add(new THREE.Mesh(G(F[t]),tone(+t,Z)));if(L.length)g.add(new THREE.LineSegments(G(L),pen(1,Z)));if(f.length)g.add(new THREE.LineSegments(G(f),pen(.42,Z)));g.traverse(o=>o.frustumCulled=false);return g}};return k}
+let sd=7;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;
+/* ---------- 现成的模型：每个面一档灰，三档明暗，外轮廓和折痕用墨线 ---------- */
+const un=(b,T)=>new T(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer),FOGU={value:new THREE.Vector2(60,240)},CKIT=new Map(),KDEF={cr:34};
+const VCOM='varying vec3 vn,wp;varying float vt;',FOGF='uniform vec3 paper,ink;uniform vec2 fg;uniform float zf;varying vec3 vn,wp;';
+/* 光从斜上方来；受光、半明、背光三档，按各区域的纸色和墨色上 */
+const LITF=`float litd(vec3 n){float d=dot(normalize(n),normalize(vec3(.42,.80,.44)));return d>.30?0.:d>-.18?.085:.18;}`;
+const zMat={},ZM=(z,k)=>{const q=z+k;if(zMat[q])return zMat[q];const u={paper:{value:ZN[z].paper},ink:{value:ZN[z].ink},fg:FOGU,zf:{value:z==='O'?1:0}};
+ const m=k==='f'?new THREE.ShaderMaterial({uniforms:u,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,vertexShader:'attribute float tn;'+VCOM+'void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;vn=mat3(modelMatrix)*normal;vt=tn;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:FOGF+'varying float vt;'+LITF+`void main(){vec3 n=normalize(vn);if(!gl_FrontFacing)n=-n;float d=clamp(vt+litd(n)*(1.-vt*.55),0.,.93);vec3 c=mix(paper,ink,d);if(zf>.5)c=mix(c,paper,smoothstep(fg.x,fg.y,length(wp-cameraPosition)));gl_FragColor=vec4(c,1.);}`})
+ :new THREE.ShaderMaterial({uniforms:u,side:THREE.BackSide,vertexShader:`varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;vec3 n=normalize(mat3(modelMatrix)*normal+1e-6);vec4 v=viewMatrix*w;float o=.0008+.00085*clamp(-v.z,0.,26.);v.xyz+=mat3(viewMatrix)*n*o;if(v.z<0.)v.xyz*=1.+(.004+3.*o)/max(.2,-v.z);gl_Position=projectionMatrix*v;}`,fragmentShader:`uniform vec3 paper,ink;uniform vec2 fg;uniform float zf;varying vec3 wp;void main(){vec3 c=ink;if(zf>.5)c=mix(c,paper,smoothstep(fg.x,fg.y,length(wp-cameraPosition)));gl_FragColor=vec4(c,1.);}`});return zMat[q]=m};
+const LVK=[0,.10,.24,.42,.62,.84];
+/* 展开：按折痕分法线，找出折痕边、边界、深浅交界 */
+function mesh(name){if(CKIT.has(name))return CKIT.get(name);const D=KIT[name],q=un(D.v,Uint16Array),f=un(D.f,Uint16Array),T=un(D.t,Uint8Array),nv=q.length/3,P=new Float32Array(q.length);for(let i=0;i<q.length;i++)P[i]=D.lo[i%3]+(D.hi[i%3]-D.lo[i%3])*q[i]/65535;
+ const nf=f.length/3,FN=new Float32Array(nf*3),adj=[...Array(nv)].map(()=>[]),VN=new Float32Array(nv*3),org=!!D.o,cc=cos((org?75:42)*PI/180),ce=cos((org?68:36)*PI/180);
+ for(let i=0;i<nf;i++){const [a,b,c]=[f[i*3]*3,f[i*3+1]*3,f[i*3+2]*3],ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,l=hypot(x,y,z)||1;FN.set([x/l,y/l,z/l],i*3);for(let k=0;k<3;k++){const v=f[i*3+k];adj[v].push(i,l);VN[v*3]+=x;VN[v*3+1]+=y;VN[v*3+2]+=z}}
+ const X=new Float32Array(nf*9),N=new Float32Array(nf*9),tn=new Float32Array(nf*3),E=new Map(),L=[];
+ for(let i=0;i<nf;i++)for(let k=0;k<3;k++){const v=f[i*3+k],o=(i*3+k)*3;let x=0,y=0,z=0;const A=adj[v];for(let j=0;j<A.length;j+=2){const g=A[j]*3;if(FN[g]*FN[i*3]+FN[g+1]*FN[i*3+1]+FN[g+2]*FN[i*3+2]>cc){x+=FN[g]*A[j+1];y+=FN[g+1]*A[j+1];z+=FN[g+2]*A[j+1]}}const l=hypot(x,y,z)||1;N[o]=x/l;N[o+1]=y/l;N[o+2]=z/l;X[o]=P[v*3];X[o+1]=P[v*3+1];X[o+2]=P[v*3+2];tn[i*3+k]=LVK[T[i]];const w=f[i*3+(k+1)%3],h=v<w?v*65536+w:w*65536+v,e=E.get(h);if(e===undefined)E.set(h,i);else if(e>=0){const g=e*3,d=FN[g]*FN[i*3]+FN[g+1]*FN[i*3+1]+FN[g+2]*FN[i*3+2];if(d<ce||(!org&&abs(T[e]-T[i])>1))L.push(P[v*3],P[v*3+1],P[v*3+2],P[w*3],P[w*3+1],P[w*3+2]);E.set(h,-1)}}
+ if(!org)for(const [h,e] of E)if(e>=0){const v=Math.floor(h/65536),w=h%65536;L.push(P[v*3],P[v*3+1],P[v*3+2],P[w*3],P[w*3+1],P[w*3+2])}
+ const g=(o)=>{const b=new THREE.BufferGeometry();for(const k in o)b.setAttribute(k,new THREE.BufferAttribute(o[k],k==='tn'?1:3));return b},fill=g({position:X,normal:N,tn}),hull_=g({position:P,normal:VN});hull_.setIndex(new THREE.BufferAttribute(f,1));const line=g({position:new Float32Array(L)}),r={fill,hull:hull_,line,lo:D.lo,hi:D.hi};for(const b of [fill,hull_,line])b.computeBoundingSphere();CKIT.set(name,r);return r}
+/* 放一件：z 是区域；高度 h 给了就按它缩放；fine 用细线 */
+function model(name,z,par,x=0,y=0,zz=0,ry=0,o={}){const m=mesh(name),G=new THREE.Group(),s=o.h?o.h/(m.hi[1]-m.lo[1]):o.s||1;G.add(new THREE.Mesh(m.fill,ZM(z,'f')));if(!o.nohull)G.add(new THREE.Mesh(m.hull,ZM(z,'h')));G.add(new THREE.LineSegments(m.line,pen(o.fine?.42:.75,z)));G.position.set(x,y,zz);G.rotation.set(o.rx||0,ry,o.rz||0,'YXZ');if(Array.isArray(s))G.scale.set(...s);else G.scale.setScalar(s);if(o.sc)G.scale.multiply(new V3(...o.sc));par.add(G);return G}
+
+return{kit,model,mesh,rn,ZN,pen,tone,ZM}})();
+const V3=THREE.Vector3,world=scene,model=RK.model,ZN=RK.ZN;
+const BLOCK=[],near=(x0,x1,z0,z1)=>BLOCK.push([x0,z0,x1,z0],[x1,z0,x1,z1],[x1,z1,x0,z1],[x0,z1,x0,z0]);
 /* ---------- 房子 ---------- */
-for(const [x0,z0,x1,z1,o] of WALLS){
-  const n=Math.hypot(x1-x0,z1-z0),h=TH/2,hor=z0===z1,outer=hor?Math.abs(z0)===Z:Math.abs(x0)===X;
-  const part=(a,b,y0,y1,m=WALL)=>{const pa=a===0&&outer?h:0,pb=b===n&&outer?h:0;hor?box(x0+a-pa,x0+b+pb,y0,y1,z0-h,z0+h,m):box(x0-h,x0+h,y0,y1,z0+a+pa,z0+b-pb,m)};
-  let c=0;
-  for(const [a,b,k] of [...o,[n,n,'']]){
-    /* 沿墙坐标的小构件：s 沿墙，d 进深 */
-    const bit=(s0,s1,y0,y1,d0,d1,e=F)=>hor?box(x0+s0,x0+s1,y0,y1,z0+d0,z0+d1,LIGHT,e):box(x0+d0,x0+d1,y0,y1,z0+s0,z0+s1,LIGHT,e);
-    if(a>c+1e-6){part(c,a,0,CH);for(const d of [-h-.004,h+.004])for(const y of [.11]){const p=t=>hor?[x0+t,y,z0+d]:[x0+d,y,z0+t];F.push(p(c),p(a))}}
-    if(k==='w'){part(a,b,0,.32,LIGHT);part(a,b,2.45,CH);const cnt=Math.max(2,Math.round((b-a)/1.25)),w=.028;
-      bit(a-.06,b+.06,.32,.355,-.19,.19,E);bit(a,b,2.4,2.45,-.045,.045);bit(a,b,.355,.4,-.045,.045);
-      for(let i=0;i<=cnt;i++){const q=clamp(a+(b-a)*i/cnt,a+w,b-w);bit(q-w,q+w,.4,2.4,-.045,.045)}
-      for(let i=0;i<cnt;i++){const q=a+(b-a)*(i+(i%2?.12:.88))/cnt;bit(q-.012,q+.012,1.22,1.36,-.085,.085)}}
-    if(k==='d'||k==='D'){part(a,b,2.15,CH);bit(a-.07,a,0,2.22,-h-.03,h+.03);bit(b,b+.07,0,2.22,-h-.03,h+.03);bit(a,b,2.15,2.22,-h-.03,h+.03)}
+const NW=new THREE.Group();scene.add(NW);const kw=RK.kit(NW,'H'),kc=RK.kit(NW,'H'),{sin,cos,PI,hypot,abs}=Math,rnd=RK.rn;
+const DH=2.28,WT=2.72,SILL={w:.32,W:1.06};
+/* 沿墙走的坐标：u 沿墙，w 是离墙中线的距离 */
+const along=(x0,z0,x1,z1)=>{const hor=z0===z1;return(u,y,w)=>hor?[x0+u,y,z0+w]:[x0+w,y,z0+u]},abox=(k,P,u0,u1,y0,y1,w0,w1,t=.03,l=1)=>{const a=P(u0,y0,w0),b=P(u1,y1,w1);k.box(Math.min(a[0],b[0]),Math.max(a[0],b[0]),y0,y1,Math.min(a[2],b[2]),Math.max(a[2],b[2]),t,l)};
+const rect=(k,P,u0,u1,y0,y1,w,q=k.f)=>{const c=[P(u0,y0,w),P(u1,y0,w),P(u1,y1,w),P(u0,y1,w)];c.forEach((p,i)=>q.push(...p,...c[(i+1)%4]))};
+WALLS.forEach(([x0,z0,x1,z1,o],wi)=>{
+  const n=hypot(x1-x0,z1-z0),h=TH/2,hor=z0===z1,P=along(x0,z0,x1,z1),outer=hor?abs(z0)===Z:abs(x0)===X,inS=outer?((hor?z0:x0)>0?-1:1):0,k=kw,tn=hor?.045:.085,nook=wi>5;
+  const face=(a,b,y0,y1)=>{for(const s of [-1,1])k.quad(outer&&s!==inS?tn+.02:tn,P(a,y0,s*h),P(b,y0,s*h),P(b,y1,s*h),P(a,y1,s*h))},ends=(u,y0,y1)=>k.quad(tn+.09,P(u,y0,-h),P(u,y0,h),P(u,y1,h),P(u,y1,-h),nook?1:0);
+  /* 屋外：木护墙板，一条压一条；下面是砖勒脚 */
+  const siding=(a,b,y0,y1)=>{if(!outer)return;const w=-inS*(h+.002);for(let y=Math.ceil((y0+.01)/.165)*.165;y<y1-.02;y+=.165)if(y>.36)k.f.push(...P(a,y,w),...P(b,y,w))};
+  /* 屋里：踢脚、墙裙、腰线、墙上的木框 */
+  const dress=(a,b,s)=>{const A=(u0,u1,y0,y1,d,t,l)=>abox(k,P,u0,u1,y0,y1,s*h,s*(h+d),t,l);A(a,b,0,.17,.02,.09);A(a,b,.17,.195,.028,.05);if(nook)return;const wd=b-a;A(a,b,CH-.30,CH-.27,.03,.06);if(wd<.3)return;
+    const kitchenSide=(wi===3&&a>8)||(wi===2&&a>5)||(wi===4&&s>0&&a>5.5)||(wi===5&&s>0);if(kitchenSide){/* 厨房：白瓷砖贴到肩膀高 */const w=s*(h+.003);for(let y=.32;y<1.56;y+=.115){k.f.push(...P(a,y,w),...P(b,y,w));const q=Math.round(y/.115)%2;for(let u=a+.23-(q?.115:0);u<b;u+=.23)k.f.push(...P(u,y,w),...P(u,Math.min(1.56,y+.115),w))}A(a,b,1.56,1.60,.022,.12);return}
+    A(a,b,.94,.985,.034,.07);A(a,b,.915,.94,.018,.05);const m=Math.max(1,Math.round(wd/.78));for(let i=0;i<m;i++){const u0=a+wd*i/m+.075,u1=a+wd*(i+1)/m-.075;if(u1-u0<.08)continue;const w=s*(h+.004);rect(k,P,u0,u1,.28,.84,w,k.L);rect(k,P,u0+.035,u1-.035,.315,.805,w)}
+    const M=Math.max(1,Math.round(wd/1.5));for(let i=0;i<M;i++){const u0=a+wd*i/M+.13,u1=a+wd*(i+1)/M-.13;if(u1-u0<.12)continue;const w=s*(h+.004);rect(k,P,u0,u1,1.12,CH-.42,w);rect(k,P,u0+.03,u1-.03,1.15,CH-.45,w)}};
+  /* 天花板下的线脚，绕着整圈 */
+  const crown=s=>{for(const [y0,y1,d,t] of [[CH-.17,CH-.12,.035,.05],[CH-.12,CH-.05,.075,.02],[CH-.05,CH-.004,.12,.06]])abox(k,P,outer?h:0,outer?n-h:n,y0,y1,s*h,s*(h+d),t)};
+  if(!nook)for(const s of outer?[inS]:[-1,1])crown(s);
+  const ea=outer&&hor?h:0;let c=0;
+  for(const [a,b,kd] of [...o,[n,n,'']]){
+    if(a>c+1e-6){const A=c===0?-ea:c,B=a===n?n+ea:a;face(A,B,0,CH);if(c>0||nook)ends(c,0,CH);if(a<n||nook)ends(a,0,CH);k.quad(1,P(A,CH,-h),P(B,CH,-h),P(B,CH,h),P(A,CH,h));siding(A,B,0,CH);for(const s of outer?[inS]:[-1,1])dress(c===0&&outer?h:c,a===n&&outer?n-h:a,s)}
+    if(kd==='w'||kd==='W'){const sl=SILL[kd],cnt=Math.max(2,Math.round((b-a)/1.12)),pw=(b-a)/cnt,tr=2.12,G=.035;
+      face(a,b,0,sl);face(a,b,WT,CH);k.quad(1,P(a,CH,-h),P(b,CH,-h),P(b,CH,h),P(a,CH,h));siding(a,b,0,sl);siding(a,b,WT,CH);k.quad(.02,P(a,sl,-h),P(b,sl,-h),P(b,sl,h),P(a,sl,h));k.quad(.16,P(a,WT,-h),P(b,WT,-h),P(b,WT,h),P(a,WT,h));
+      if(outer){const s=inS;/* 窗下也有木框 */if(kd==='w'){abox(k,P,a,b,0,.17,s*h,s*(h+.02),.09);const m=Math.round((b-a)/.9);for(let i=0;i<m;i++)rect(k,P,a+(b-a)*i/m+.07,a+(b-a)*(i+1)/m-.07,.205,sl-.05,s*(h+.004))}
+        /* 窗套、窗台、窗楣，里外都有 */for(const q of [s,-s]){const d=q===s?.03:.04;for(const [u0,u1] of [[a-.11,a],[b,b+.11]])abox(k,P,u0,u1,sl,WT,q*h,q*(h+d),.03);abox(k,P,a-.11,b+.11,WT,WT+.12,q*h,q*(h+d),.02);abox(k,P,a-.16,b+.16,WT+.12,WT+.165,q*h,q*(h+d+.045),.05);abox(k,P,a-.17,b+.17,sl-.045,sl,q*(h-.02),q*(h+(q===s?.13:.10)),.02);abox(k,P,a-.10,b+.10,sl-.11,sl-.045,q*h,q*(h+.025),.07);for(const u of [a-.055,b+.055])rect(k,P,u-.03,u+.03,WT+.03,WT+.09,q*(h+d+.002))}}
+      /* 窗扇：每扇有自己的框，上面一排小气窗分格 */
+      for(let i=0;i<=cnt;i++){const u=clamp(a+pw*i,a+G/2,b-G/2);abox(k,P,u-G/2-.008,u+G/2+.008,sl,WT,-.05,.05,.05)}abox(k,P,a,b,tr-.03,tr+.03,-.05,.05,.03);abox(k,P,a,b,sl,sl+.045,-.045,.045,.05);abox(k,P,a,b,WT-.04,WT,-.045,.045,.06);
+      for(let i=0;i<cnt;i++){const u0=a+pw*i+G/2+.008,u1=a+pw*(i+1)-G/2-.008,moving=wi===0&&a<1&&i===1;for(let q=1;q<3;q++)abox(k,P,u0+(u1-u0)*q/3-.009,u0+(u1-u0)*q/3+.009,tr+.03,WT-.04,-.014,.014,.1);
+        if(!moving){for(const [p,q] of [[u0,u0+.045],[u1-.045,u1]])abox(k,P,p,q,sl+.045,tr-.03,-.024,.024,.04);for(const [p,q] of [[sl+.045,sl+.12],[tr-.085,tr-.03]])abox(k,P,u0+.045,u1-.045,p,q,-.024,.024,.04);/* 执手 */const e=i%2?u0+.024:u1-.024;abox(k,P,e-.011,e+.011,1.20,1.30,-.045,.045,.7);}
+        /* 玻璃上的反光 */const r=rnd();if(r<.6&&!moving){const v=u0+.12+rnd()*.3,y=sl+.4+rnd()*.8;k.f.push(...P(v,y,0),...P(v+.24,y+.42,0));if(r<.4)k.f.push(...P(v+.10,y-.02,0),...P(v+.27,y+.28,0))}}}
+    if(kd==='d'||kd==='D'){face(a,b,DH,CH);k.quad(1,P(a,CH,-h),P(b,CH,-h),P(b,CH,h),P(a,CH,h));k.quad(.16,P(a,DH,-h),P(b,DH,-h),P(b,DH,h),P(a,DH,h));siding(a,b,DH,CH);
+      for(const q of [-1,1]){for(const [u0,u1] of [[a-.12,a],[b,b+.12]]){abox(k,P,u0,u1,0,DH,q*h,q*(h+.035),.03);abox(k,P,u0-.012,u1+.012,0,.24,q*h,q*(h+.05),.05);const m=(u0+u1)/2;for(const e of [-.025,.025])k.f.push(...P(m+e,.3,q*(h+.037)),...P(m+e,DH-.04,q*(h+.037)))}abox(k,P,a-.12,b+.12,DH,DH+.13,q*h,q*(h+.035),.02);abox(k,P,a-.18,b+.18,DH+.13,DH+.185,q*h,q*(h+.09),.05)}
+      /* 门上的亮子 */if(kd==='D'){for(let i=1;i<5;i++)abox(k,P,a+(b-a)*i/5-.01,a+(b-a)*i/5+.01,DH+.22,DH+.5,-h-.03,h+.03,.1);for(const s of [-1,1]){k.quad(.0,P(a+.04,DH+.22,s*(h+.004)),P(b-.04,DH+.22,s*(h+.004)),P(b-.04,DH+.5,s*(h+.004)),P(a+.04,DH+.5,s*(h+.004)),1)}}abox(k,P,a,b,-.004,.018,-h-.02,h+.02,.25)}
     c=b;
   }
-}
-const floorC=document.createElement('canvas');floorC.width=1120;floorC.height=800;
-const fg=floorC.getContext('2d'),floorT=new THREE.CanvasTexture(floorC);floorT.anisotropy=8;
-add(plane(X*2,Z*2),new THREE.MeshBasicMaterial({map:floorT})).rotation.x=-Math.PI/2;
-const ceil=add(plane(X*2,Z*2),flat('#fdfdfc'),0,CH,0);ceil.rotation.x=Math.PI/2;
-add(plane(400,400),new THREE.MeshBasicMaterial({color:'#f3f3f0'}),0,-.06,0).rotation.x=-Math.PI/2;
+});
+/* 勒脚的砖、墙角板 */
+{const k=kw,q=.045;for(const [x0,z0,x1,z1] of WALLS.slice(0,4)){const P=along(x0,z0,x1,z1),hor=z0===z1,s=(hor?z0:x0)>0?1:-1,h=TH/2,n=hypot(x1-x0,z1-z0),parts=hor&&z0>0?[[-h-q,3.38],[4.72,n+h+q]]:[[-h-q,n+h+q]];for(const [a,b] of parts){abox(k,P,a,b,-.06,.27,s*h,s*(h+q),.14);for(let y=-.06;y<.26;y+=.082){k.f.push(...P(a,y,s*(h+q+.002)),...P(b,y,s*(h+q+.002)));const e=Math.round(y/.082)&1;for(let u=a+(e?.12:.24);u<b;u+=.24)k.f.push(...P(u,y,s*(h+q+.002)),...P(u,y+.082,s*(h+q+.002)))}abox(k,P,a,b,.27,.305,s*h,s*(h+q+.02),.05)}}
+ for(const x of [-1,1])for(const z of [-1,1]){const X1=x*(X+.08),Z1=z*(Z+.08);k.box(Math.min(X1,X1+x*.03),Math.max(X1,X1+x*.03),.305,CH-.02,Math.min(Z1-z*.13,Z1+z*.03),Math.max(Z1-z*.13,Z1+z*.03),.02);k.box(Math.min(X1-x*.13,X1),Math.max(X1-x*.13,X1),.305,CH-.02,Math.min(Z1,Z1+z*.03),Math.max(Z1,Z1+z*.03),.02)}}
+kw.done();
+/* 地板：客厅人字拼，卧室长条，厨房花砖；目光照进来的时候再染黄 */
+const floorC=document.createElement('canvas');floorC.width=1120;floorC.height=800;const fg=floorC.getContext('2d'),floorT=new THREE.CanvasTexture(floorC),baseC=document.createElement('canvas');baseC.width=2800;baseC.height=2000;const baseT=new THREE.CanvasTexture(baseC);baseT.anisotropy=8;floorT.anisotropy=4;
+{const g=baseC.getContext('2d');g.setTransform(200,0,0,200,1400,1000);const clip=(x0,x1,z0,z1,f)=>{g.save();g.beginPath();g.rect(x0,z0,x1-x0,z1-z0);g.clip();f();g.restore()},T=v=>{const c=Math.round(255-v*239);return`rgb(${c},${c},${c-2})`};g.lineJoin='miter';
+ const plank=(pts,v)=>{g.beginPath();pts.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.closePath();g.fillStyle=T(v);g.fill();g.strokeStyle='rgba(22,22,22,.42)';g.lineWidth=.007;g.stroke()};
+ clip(-7,1,-5,5,()=>{const W=.12,N=5,c=Math.SQRT1_2,rot=(a,b)=>[(a-b)*c*W-3,(a+b)*c*W];/* 人字拼：一横一竖，步步错开 */for(let q=-80;q<80;q++)for(let m=-9;m<9;m++){const a=q+m*2*N,H=[[a,q],[a+N,q],[a+N,q+1],[a,q+1]].map(p=>rot(...p)),C=q+m*2*N,b=q-2*N+1,Q=[[C,b],[C+1,b],[C+1,b+N],[C,b+N]].map(p=>rot(...p));if(hypot(H[0][0]+3,H[0][1])<8)plank(H,.055+.06*rnd());if(hypot(Q[0][0]+3,Q[0][1])<8)plank(Q,.10+.06*rnd())}
+  g.strokeStyle='#161616';g.lineWidth=.02;g.strokeRect(-6.72,-4.72,7.44,9.44);g.lineWidth=.008;g.strokeRect(-6.6,-4.6,7.2,9.2)});
+ clip(1,7,-5,.6,()=>{for(let z=-5,i=0;z<.6;z+=.16,i++)for(let x=1-((i*7)%5)*.42;x<7;x+=2.1)plank([[x,z],[x+2.1,z],[x+2.1,z+.16],[x,z+.16]],.05+.075*rnd())});
+ clip(1,7,.6,5,()=>{const s=.4;for(let x=1,i=0;x<7;x+=s,i++)for(let z=.6,j=0;z<5;z+=s,j++)plank([[x,z],[x+s,z],[x+s,z+s],[x,z+s]],(i+j)%2?.20:.03);g.fillStyle='#161616';for(let x=1+s;x<7;x+=s)for(let z=.6+s;z<5;z+=s){const d=.062;g.beginPath();g.moveTo(x-d,z);g.lineTo(x,z-d);g.lineTo(x+d,z);g.lineTo(x,z+d);g.fill()}});
+ clip(1,2.9,.6,2.4,()=>{for(let x=1,i=0;x<2.9;x+=.19,i++)for(let z=.6-((i*3)%4)*.4;z<2.4;z+=1.5)plank([[x,z],[x+.19,z],[x+.19,z+1.5],[x,z+1.5]],.13+.08*rnd())});
+ /* 地毯铺在上面 */
+ for(const [x,z,w,d,r] of [[-1.42,1.0,2.7,1.86,0],[3.2,-1.55,2.5,1.7,0],[-2.95,4.42,1.0,.6,0]]){const im=new Image();im.onload=()=>{g.save();g.translate(x,z);g.rotate(r);g.fillStyle='rgba(22,22,22,.18)';g.fillRect(-w/2+.03,-d/2+.03,w,d);g.drawImage(im,-w/2,-d/2,w,d);g.strokeStyle='#161616';g.lineWidth=.014;g.strokeRect(-w/2,-d/2,w,d);g.lineWidth=.008;for(const s of [-1,1])for(let q=-d/2;q<=d/2;q+=.035){g.beginPath();g.moveTo(s*w/2,q);g.lineTo(s*(w/2+.055),q+.008*sin(q*90));g.stroke()}g.restore();baseT.needsUpdate=true};im.src=PIC.rug.u}}
+const floorM=new THREE.ShaderMaterial({uniforms:{b:{value:baseT},l:{value:floorT},one:{value:new THREE.Color(ONE)}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D b,l;uniform vec3 one;varying vec2 u;void main(){vec3 c=texture2D(b,u).rgb;float a=texture2D(l,u).r;gl_FragColor=vec4(mix(c,one*mix(vec3(1.),c,.72),a),1.);}'});
+add(plane(X*2,Z*2),floorM).rotation.x=-PI/2;
+/* 天花板：石膏线框和灯盘 */
+const ceil=new THREE.Group();scene.add(ceil);{const k=RK.kit(ceil,'H');k.quad(.0,[-X,CH,-Z],[X,CH,-Z],[X,CH,Z],[-X,CH,Z]);const Y=CH-.004;for(const [x0,x1,z0,z1] of [[-6.6,.6,-4.6,-.35],[-6.6,.6,.05,4.6],[1.45,6.55,-4.55,.15],[3.3,6.55,1.05,4.55]])for(const [d,h] of [[0,.028],[.13,.016]])for(const [a,b,c,e] of [[x0+d,x1-d,z0+d,z0+d+.05],[x0+d,x1-d,z1-d-.05,z1-d],[x0+d,x0+d+.05,z0+d,z1-d],[x1-d-.05,x1-d,z0+d,z1-d]])k.box(a,b,CH-h,CH,c,e,.04,1);
+ for(const [x,z,r] of [[-3,-2.45,.42],[-1.5,1.0,.46],[4,-2.6,.36],[4.95,2.75,.3]]){k.lathe([x,CH,z],[[r,0],[r,-.02],[r*.86,-.045],[r*.80,-.02],[r*.52,-.022],[r*.42,-.06],[r*.24,-.075],[0,-.08]],.03,36);for(let i=0;i<16;i++){const a=i/16*2*PI,b=a+.13,p=(q,w)=>[x+cos(q)*r*w,CH-.026,z+sin(q)*r*w];k.f.push(...p(a,.56),...p((a+b)/2,.76),...p((a+b)/2,.76),...p(b+.02,.56))}}k.done()}
+/* 地面 */add(plane(400,400),new THREE.MeshBasicMaterial({color:'#fbfbfa'}),0,-.06,0).rotation.x=-PI/2;
+
 /* 植物都用线画：叶片和枝桠 */
 const sprout=(x,y,z,h,e,n=9,seed=1)=>{for(let i=0;i<n;i++){const a=i/n*Math.PI*2+seed*1.3,q=h*(.32+((i*37+seed*11)%10)/22),t=h*(.75+((i*53+seed*7)%10)/36),dx=Math.cos(a)*q,dz=Math.sin(a)*q,P=k=>[x+dx*k*k,y+t*Math.sin(k*1.75)/Math.sin(1.57),z+dz*k*k],w=h*.055,nx=-Math.sin(a)*w,nz=Math.cos(a)*w;let l=[x,y,z],m=l;for(let k=1;k<=5;k++){const c=P(k/5),b=Math.sin(k/5*Math.PI)*1.2,u=[c[0]+nx*b,c[1],c[2]+nz*b],v=[c[0]-nx*b,c[1],c[2]-nz*b];e.push(l,u,m,v);l=u;m=v}}};
 const tree=(x,z,h,e,f,seed)=>{let sd=seed*991+7;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;const grow=(p,d,len,k)=>{const q=[p[0]+d[0]*len,p[1]+d[1]*len,p[2]+d[2]*len];(k>3?e:f).push(p,q);if(k>3)for(const o of [.02,-.02])e.push([p[0]+o*k*.5,p[1],p[2]],[q[0]+o*(k-1)*.5,q[1],q[2]]);if(k<=0){for(let i=0;i<3;i++){const a=rn()*6.3,s=.07+rn()*.05,u=[Math.cos(a)*s,rn()*s,Math.sin(a)*s];f.push(q,[q[0]+u[0]-u[2]*.35,q[1]+u[1],q[2]+u[2]+u[0]*.35],[q[0]+u[0]-u[2]*.35,q[1]+u[1],q[2]+u[2]+u[0]*.35],[q[0]+u[0]*1.8,q[1]+u[1]*1.6,q[2]+u[2]*1.8],[q[0]+u[0]*1.8,q[1]+u[1]*1.6,q[2]+u[2]*1.8],[q[0]+u[0]+u[2]*.35,q[1]+u[1],q[2]+u[2]-u[0]*.35],[q[0]+u[0]+u[2]*.35,q[1]+u[1],q[2]+u[2]-u[0]*.35],q)}return}
   const c=k===5?4:k>2?3:2,o=rn()*6.3;for(let i=0;i<c;i++){const a=o+i/c*6.283+rn()*.6,t=.42+rn()*.34,v=[d[0]+Math.cos(a)*t,d[1]*.95+.12,d[2]+Math.sin(a)*t],n=Math.hypot(...v);grow(q,v.map(g=>g/n),len*(.66+rn()*.16),k-1)}};grow([x,-.05,z],[0,1,0],h*.36,5)};
-/* 家具不多，但每件都认得出来 */
-const K=(...a)=>box(...a.slice(0,6),a[7]||LIGHT,a[6]||E),near=(x0,x1,z0,z1)=>BLOCK.push([x0,z0,x1,z0],[x1,z0,x1,z1],[x1,z1,x0,z1],[x0,z1,x0,z0]),BLOCK=[];
-const can=(x,z,rad,y0,y1,c='#f1f1ee',e=E,n=28)=>{add(new THREE.CylinderGeometry(rad,rad,y1-y0,n),flat(c),x,(y0+y1)/2,z);for(const y of [y0,y1])for(let i=0;i<n;i++)for(const j of [i,i+1])e.push([x+cos0(j/n)*rad,y,z+sin0(j/n)*rad])},cos0=t=>Math.cos(t*Math.PI*2),sin0=t=>Math.sin(t*Math.PI*2);
-const loop=(pts,e=F)=>pts.forEach((q,i)=>e.push(q,pts[(i+1)%pts.length]));
-/* 里屋：小柜子 */
-K(5.92,6.86,0,.08,-1.06,.46);K(5.9,6.88,.08,1.78,-1.1,.5);K(5.86,6.9,1.78,1.84,-1.14,.5);
-{const x=5.896;for(const [a,b] of [[-1.06,-.32],[-.28,.46]]){loop([[x,.52,a],[x,1.74,a],[x,1.74,b],[x,.52,b]]);loop([[x,.6,a+.08],[x,1.66,a+.08],[x,1.66,b-.08],[x,.6,b-.08]]);loop([[x,.12,a],[x,.48,a],[x,.48,b],[x,.12,b]]);const m=(a+b)/2;K(5.865,5.9,.29,.31,m-.09,m+.09,F)}K(5.865,5.9,1.0,1.2,-.38,-.355,F);K(5.865,5.9,1.0,1.2,-.245,-.22,F)}near(5.9,6.86,-1.1,.5);
-/* 床：床架、床垫、枕头、叠到一半的被子 */
-for(const x of [2.04,4.1])for(const z of [-1.02,.36])K(x,x+.07,0,.2,z,z+.07,F);K(2.0,4.2,.2,.3,-1.05,.46);K(1.95,2.03,.2,.98,-1.07,.48);K(2.05,4.16,.3,.5,-1.0,.41);
-for(const z of [-.93,-.24]){K(2.12,2.52,.5,.6,z,z+.58,F)}K(2.95,4.18,.5,.55,-1.03,.44);K(2.95,3.25,.55,.6,-1.03,.44,F);for(const z of [-.7,-.3,.1])F.push([3.25,.553,z],[4.18,.553,z+.05]);near(1.98,4.2,-1.07,.48);
-/* 床头柜和台灯 */
-K(1.42,1.84,0,.5,-.95,-.55);F.push([1.42,.27,-.953],[1.84,.27,-.953]);can(1.63,-.75,.09,.5,.52,'#d5d5d0',F);F.push([1.63,.52,-.75],[1.63,.74,-.75]);can(1.63,-.75,.13,.74,.94,'#fff',F);near(1.42,1.84,-.95,-.55);
-/* 客厅只有一张沙发和一盏落地灯 */
-K(.12,.9,.1,.4,-4.72,-2.82);K(.66,.9,.4,.86,-4.72,-2.82);K(.12,.9,.4,.62,-4.72,-4.52);K(.12,.9,.4,.62,-3.02,-2.82);for(const z of [-4.5,-3.76])K(.14,.68,.4,.52,z,z+.72,F);for(const x of [.16,.8])for(const z of [-4.68,-2.9])K(x,x+.05,0,.1,z,z+.05,F);near(.12,.92,-4.72,-2.82);
-can(-6.45,-4.5,.16,0,.03,'#d5d5d0');E.push([-6.45,.03,-4.5],[-6.45,1.5,-4.5]);can(-6.45,-4.5,.2,1.5,1.78,'#fff');near(-6.6,-6.3,-4.65,-4.35);
-/* 厨房：橱柜、水槽、灶、烤箱、冰箱 */
-K(4.6,6.9,0,.08,4.15,4.9);K(4.6,6.9,.08,.86,4.1,4.9);K(4.56,6.92,.86,.9,4.05,4.92);
-{const z=4.096;for(let i=0;i<4;i++){const a=4.62+i*.57,b=a+.55;if(i===2){loop([[a,.14,z],[b,.14,z],[b,.62,z],[a,.62,z]]);loop([[a+.07,.22,z],[b-.07,.22,z],[b-.07,.52,z],[a+.07,.52,z]]);K(a+.06,b-.06,.57,.585,4.05,4.1,F);for(let q=0;q<4;q++)loop([0,.25,.5,.75].map(t=>[a+.1+q*.115+cos0(t)*.03,.74+sin0(t)*.03,z]))}else{loop([[a,.66,z],[b,.66,z],[b,.83,z],[a,.83,z]]);loop([[a,.12,z],[b,.12,z],[b,.63,z],[a,.63,z]]);K(a+.18,b-.18,.74,.752,4.07,4.1,F);K(b-.09,b-.07,.44,.56,4.07,4.1,F)}}
-K(4.78,5.38,.9,.903,4.25,4.72,F,DARK);loop([[4.74,.904,4.2],[5.42,.904,4.2],[5.42,.904,4.78],[4.74,.904,4.78]],E);E.push([5.08,.9,4.8],[5.08,1.16,4.8],[5.08,1.16,4.8],[5.08,1.18,4.58],[5.08,1.18,4.58],[5.08,1.12,4.56]);
-for(const [x,q] of [[5.93,4.36],[6.2,4.36],[5.93,4.66],[6.2,4.66]])for(const rad of [.1,.055])loop(Array.from({length:16},(_,i)=>[x+cos0(i/16)*rad,.905,q+sin0(i/16)*rad]));can(6.2,4.66,.1,.91,1.05,'#e3e3df',E,20);E.push([6.1,1.02,4.66],[5.88,1.04,4.62])}near(4.56,6.92,4.05,4.92);
-K(5.9,6.86,.04,1.24,.72,1.46);K(5.9,6.86,1.26,1.86,.72,1.46);K(5.86,5.9,.75,1.18,1.32,1.35,F);K(5.86,5.9,1.32,1.6,1.32,1.35,F);near(5.88,6.9,.68,1.48);
-/* 小餐桌和两把椅子 */
-K(4.55,5.45,.7,.74,2.2,2.95);for(const x of [4.6,5.35])for(const z of [2.25,2.85])K(x,x+.05,0,.7,z,z+.05,F);
-for(const [x,d] of [[4.25,-1],[5.75,1]]){K(x-.2,x+.2,.43,.47,2.38,2.78);for(const a of [-.19,.15])for(const z of [2.39,2.73])K(x+a,x+a+.04,0,.43,z,z+.04,F);const q=x+d*.18;K(q-.02,q+.02,.47,.9,2.38,2.42,F);K(q-.02,q+.02,.47,.9,2.74,2.78,F);K(q-.02,q+.02,.72,.9,2.38,2.78)}near(4.05,5.95,2.2,2.95);can(5.05,2.55,.045,.74,.85,'#fff',F,16);
-/* 储物角：高处的隔板、纸箱、扫帚 */
-K(1.1,2.5,1.75,1.79,.7,1.02);K(1.18,1.6,1.79,2.05,.72,1.0);K(1.68,1.98,1.79,1.98,.74,1.0);F.push([1.18,1.92,1.003],[1.6,1.92,1.003]);E.push([1.13,.25,2.28],[1.13,1.45,2.3]);K(1.09,1.17,.02,.25,2.14,2.3);
-/* 灯、开关、插座 */
-const lamps=new THREE.Group();scene.add(lamps);for(const [x,z] of [[-3,-1.2],[4,-2.6],[4.6,2.9]]){const e=[[x,CH,z],[x,2.35,z]];lamps.add(add(new THREE.SphereGeometry(.09,20,14),flat('#fff'),x,2.27,z));loop(Array.from({length:20},(_,i)=>[x+cos0(i/20)*.09,2.27,z+sin0(i/20)*.09]),e);loop(Array.from({length:20},(_,i)=>[x+cos0(i/20)*.05,2.35,z+sin0(i/20)*.05]),e);lamps.add(seg(e,black))}
-for(const [x,y,z] of [[-2.2,1.25,4.915],[-3.7,.32,4.915]])loop([[x,y,z],[x+.09,y,z],[x+.09,y+.12,z],[x,y+.12,z]]);for(const [y,z] of [[1.25,-1.0],[1.25,3.05]])for(const x of [.915,1.085])loop([[x,y,z],[x,y,z+.09],[x,y+.12,z+.09],[x,y+.12,z]]);
-/* 逃进角落时带来的食物 */
-const food=new THREE.Group();scene.add(food);food.visible=false;{const e=[];for(const [x,z,y] of [[1.25,2.15,0],[1.38,2.2,0],[1.31,2.17,.13]]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.12,18),flat('#f1f1ee'));c.position.set(x,y+.06,z);food.add(c);for(const q of [y,y+.12])loop(Array.from({length:18},(_,i)=>[x+cos0(i/18)*.055,q,z+sin0(i/18)*.055]),e)}box(1.5,1.78,0,.16,2.1,2.26,LIGHT,e,food);e.push([1.5,.16,2.18],[1.78,.16,2.18]);box(1.86,1.93,0,.24,2.14,2.21,LIGHT,e,food);seg(e,black,food)}
-/* 门前：台阶、门牌、信箱、矮树 */
-K(-3.75,-2.15,-.06,.0,5.1,6.0);K(-3.6,-2.3,-.06,-.02,6.0,9.8,F);for(let z=6.6;z<9.8;z+=.62)F.push([-3.6,-.018,z],[-2.3,-.018,z]);K(-1.98,-1.62,1.62,1.82,5.08,5.12,F);K(-1.96,-1.6,1.0,1.28,5.08,5.24);F.push([-1.9,1.2,5.243],[-1.66,1.2,5.243]);
-for(const [a,z1] of [[-6.55,-4.35],[-1.2,1.4]]){K(a,z1,-.05,.24,5.14,5.46);for(let i=0;i<Math.round((z1-a)/.3);i++)sprout(a+.17+i*.3,.22,5.3,.42,F,7,i+3)}
-const bag=new THREE.Group();scene.add(bag);bag.visible=false;{const e=[];box(-.38,.38,.05,.6,-.13,.13,LIGHT,e,bag);for(const x of [-.24,-.12,0,.12,.24])e.push([x,.05,.131],[x,.6,.131]);for(const x of [-.3,.24])box(x,x+.06,0,.05,-.05,.05,LIGHT,e,bag);e.push([-.12,.6,0],[-.12,.72,0],[-.12,.72,0],[.12,.72,0],[.12,.72,0],[.12,.6,0]);seg(e,black,bag)}
-/* 大门，和能推开的那扇大窗 */
-const leaf=new THREE.Group();leaf.position.set(-3.5,0,5);scene.add(leaf);{const e=[];box(.02,1.08,0,2.13,-.025,.025,LIGHT,e,leaf);box(.9,1.02,1.0,1.03,-.08,.08,LIGHT,e,leaf);box(.985,1.02,.92,1.12,-.035,.035,LIGHT,e,leaf);for(const z of [-.027,.027]){for(const [a,b] of [[.18,.9],[1.22,1.98]])for(const [c,d] of [[.14,.5],[.6,.9]])loop([[c,a,z],[d,a,z],[d,b,z],[c,b,z]],e);loop([[.42,1.02,z],[.68,1.02,z],[.68,1.08,z],[.42,1.08,z]],e);loop(Array.from({length:12},(_,i)=>[.55+cos0(i/12)*.018,1.55+sin0(i/12)*.018,z]),e)}seg(e,black,leaf)}
-const sash=new THREE.Group();scene.add(sash);seg([[0,.36],[1.55,.36],[1.55,.36],[1.55,2.41],[1.55,2.41],[0,2.41],[0,2.41],[0,.36]].map(([x,y])=>[x,y,.02]),black,sash);
-/* 四面的邻居：阳台。组内 u 沿立面，正面朝房子 */
-const bodies=[],E0=[],GLASS=Array(6).fill(flat('#dcdcd8')),can0=(p,e,x,y0,z,rad,h,n=16)=>{add(new THREE.CylinderGeometry(rad,rad,h,n),flat('#f1f1ee'),x,y0+h/2,z,p);for(const y of [y0,y0+h])for(let i=0;i<n;i++)for(const j of [i,i+1])e.push([x+cos0(j/n)*rad,y,z+sin0(j/n)*rad])},cloth=new THREE.MeshBasicMaterial({color:'#d5d5d0',side:THREE.DoubleSide});for(let side=0;side<4;side++){
-  const g=new THREE.Group();g.rotation.y=[0,Math.PI/2,-Math.PI/2,Math.PI][side];scene.add(g);
-  const d=side===3?Z+FAR+1:side===0?Z+FAR:X+FAR,e=[],w=side%3===0?12.5:11;const body=new THREE.Group(),be=[],bf=[];g.add(body);bodies.push(body);
+const cos0=t=>Math.cos(t*Math.PI*2),sin0=t=>Math.sin(t*Math.PI*2),loop=(pts,e=F)=>pts.forEach((q,i)=>e.push(q,pts[(i+1)%pts.length])),can0=(p,e,x,y0,z,rad,h,n=16)=>{add(new THREE.CylinderGeometry(rad,rad,h,n),flat('#f1f1ee'),x,y0+h/2,z,p);for(const y of [y0,y0+h])for(let i=0;i<n;i++)for(const j of [i,i+1])e.push([x+cos0(j/n)*rad,y,z+sin0(j/n)*rad])},cloth=new THREE.MeshBasicMaterial({color:'#d5d5d0',side:THREE.DoubleSide});
+
+/* ---------- 家具：现成的模型 ---------- */
+const HG=new THREE.Group();scene.add(HG);const M=(n,x,y,z,r=0,o)=>RK.model(n,'H',HG,x,y,z,r,typeof o==='number'?{s:o}:o),HP=PI/2,kf=RK.kit(HG,'H');
+const pic=(key,w,x,y,z,ry,par=HG)=>{const t=new THREE.Texture(),im=new Image();t.anisotropy=8;im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(im,0,0,512,512);t.image=c;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true};im.src=PIC[key].u;const m=new THREE.Mesh(plane(w,w/PIC[key].a),new THREE.MeshBasicMaterial({map:t}));m.position.set(x,y,z);m.rotation.y=ry;par.add(m);return m};
+const framed=(key,w,fr,x,y,z,ry)=>{const g=new THREE.Group(),h=w/PIC[key].a,F=fr===2?['fancy_picture_frame_02',.77,.43,.56]:['fancy_picture_frame_01',.46,.525,.39],sx=w/F[2],sy=h/F[3];RK.model(F[0],'H',g,0,-F[1]*sy/2,0,0,{s:[sx,sy,fr===2?1:2]});pic(key,w,0,0,fr===2?.012:.024,0,g);g.position.set(x,y,z);g.rotation.y=ry;HG.add(g)};
+/* 书：一本本竖着，粗细高矮不一 */
+const books=(k,x0,x1,y,z0,z1,ax,h=.24)=>{let u=x0;while(u<x1-.02){const w=.018+rnd()*.03,H=h*(.72+rnd()*.28),t=[.03,.12,.3,.55,.8][rnd()*5|0],e=Math.min(x1,u+w);if(rnd()<.06){u+=.05;continue}ax?k.box(z0,z1,y,y+H,u,e,t):k.box(u,e,y,y+H,z0,z1,t);u=e+.001}};
+{const k=kf;
+ /* 客厅：壁炉。白色的炉架，两根小柱子，炉膛里是熄了的木柴 */
+ {const x=.92,z=1.0,B=(d0,d1,y0,y1,a,b,t,l)=>k.box(x-d1,x-d0,y0,y1,z+a,z+b,t,l);B(0,.62,0,.045,-.98,.98,.5);for(const s of [-1,1]){const a=s>0?.56:-.86;B(0,.24,.045,1.05,a,a+.30,.02);B(0,.27,.045,.2,a-.02,a+.32,.05);B(0,.27,.98,1.05,a-.02,a+.32,.03);rectX(k,x-.243,.27,.92,z+a+.05,z+a+.25);k.lathe([x-.27,.2,z+a+.15],[[.055,0],[.05,.03],[.038,.06],[.034,.66],[.045,.70],[.055,.74],[.055,.78]],.01,16)}
+  B(0,.26,1.05,1.24,-.86,.86,.02);rectX(k,x-.263,1.08,1.21,z-.5,z+.5);for(let i=0;i<9;i++){const q=z-.4+i*.1;k.f.push(x-.264,1.11,q-.03,x-.264,1.18,q,x-.264,1.18,q,x-.264,1.11,q+.03)}B(0,.30,1.24,1.27,-.90,.90,.05);B(0,.36,1.27,1.32,-.97,.97,.02);
+  B(0,.10,.045,1.05,-.56,-.42,.35);B(0,.10,.045,1.05,.42,.56,.35);B(0,.10,.80,1.05,-.42,.42,.35);for(let i=0;i<7;i++)for(const s of [-1,1]){const y=.045+i*.144;k.f.push(x-.103,y,z+s*.42,x-.103,y,z+s*.56)}for(let i=1;i<6;i++)k.f.push(x-.103,.8,z-.42+i*.14,x-.103,1.05,z-.42+i*.14);k.quad(1,[x-.012,.045,z-.42],[x-.012,.045,z+.42],[x-.012,.8,z+.42],[x-.012,.8,z-.42]);
+  /* 炉栅、木柴、铜围栏 */for(let i=0;i<7;i++)k.bar([x-.12,.12,z-.3+i*.1],[x-.34,.12,z-.3+i*.1],.008,.95);for(const s of [-1,1]){k.bar([x-.33,.045,z+s*.32],[x-.33,.26,z+s*.32],.014,.9);k.lathe([x-.33,.26,z+s*.32],[[0,0],[.022,.01],[.026,.03],[.018,.05],[0,.056]],.6,12)}k.lathe([x-.24,.165,z-.27],[[.04,0],[.045,.54]],.55,12,2);k.lathe([x-.15,.165,z-.25],[[.035,0],[.035,.5]],.45,12,2);k.lathe([x-.2,.235,z-.22],[[.038,0],[.034,.46]],.5,12,2);
+  for(let i=0;i<=16;i++){const q=z-.56+i*.07;k.bar([x-.60,.05,q],[x-.60,.2+.03*sin(i/16*PI),q],.004,.7)}k.bar([x-.60,.2,z-.58],[x-.60,.2,z+.58],.01,.6);
+  /* 炉台上 */M('mantel_clock_01',x-.17,1.32,z,-HP,1.05);for(const s of [-1,1])M('wooden_candlestick',x-.17,1.32,z+s*.42,s,1.1);M('ceramic_vase_04',x-.18,1.32,z-.72,.4,.75);M('ceramic_vase_01',x-.18,1.32,z+.7,.4,.62);M('standing_picture_frame_02',x-.16,1.32,z+.56,PI+.2,.62);framed('garden',1.02,2,x-.01,2.06,z,-HP);near(.28,.92,.02,1.98)}
+ /* 书架 */M('wooden_display_shelves_01',.72,0,-.55,PI,{s:[1,1.12,1]});near(.52,.92,-1.1,0);for(let r=0;r<4;r++)for(let c=0;c<3;c++){const y=.055+r*.447,z=-.55-.5+c*.345,q=(r*3+c*5)%7;if(q<4)books(k,z,z+.17+rnd()*.13,y,.62,.82,1,.27);else if(q===4)M('stack_of_books',.72,y,z+.16,HP,.8);else if(q===5)M('ceramic_vase_02',.72,y,z+.16,0,.7);else M('wicker_basket_02',.72,y,z+.16,HP,.72)}M('desk_globe',.72,1.83,-.86,-HP,.9);M('potted_plant_04',.72,1.83,-.28,1,1.1);
+ /* 沙发一圈 */M('sofa_03',-2.98,0,1.0,HP,{s:.84});near(-3.36,-2.58,-.14,2.14);M('coffee_table_round_01',-1.55,0,1.0,.3,.76);near(-1.98,-1.12,.57,1.43);M('chess_set',-1.6,.365,1.08,.25,.72);M('coffee_mug',-1.28,.365,.74,1,.9);M('stack_of_books',-1.78,.365,.68,.5,.7);M('mid_century_lounge_chair',-1.62,0,-.62,.2,.88);near(-2.02,-1.2,-1.06,-.2);M('Rockingchair_01',-1.62,0,2.68,PI-.3,.98);near(-1.95,-1.28,2.3,3.05);M('modern_floor_lamp',-2.62,0,-.50,0,{s:1.02});near(-2.77,-2.47,-.65,-.35);M('throw_pillows_01',-2.92,.42,.38,HP+.1,.55);
+ M('side_table_tall_01',.60,0,2.38,0,1.08);near(.4,.8,2.18,2.58);M('potted_plant_02',.60,.82,2.38,.5,.72);
+ /* 南墙：碗柜 */M('vintage_cabinet_01',-1.02,0,4.56,PI,{s:[.9,.96,.86]});near(-1.93,-.11,4.2,4.92);for(const [x,s] of [[-1.55,.6],[-1.02,.75],[-.5,.6]])M(s>.7?'antique_ceramic_vase_01':'ceramic_vase_02',x,2.13,4.66,0,s);
+ /* 门边：伞、鞋、挂钩 */k.lathe([-2.12,0,4.74],[[.11,0],[.12,.02],[.105,.05],[.115,.52],[.125,.54]],.3,20);k.bar([-2.12,.06,4.74],[-2.08,.80,4.70],.018,.85);k.bar([-2.15,.06,4.76],[-2.17,.74,4.78],.016,.6);M('pair_of_shoes',-4.0,0,4.66,PI-.2,.95);k.box(-2.36,-2.04,1.66,1.74,4.89,4.92,.3);for(const q of [-2.3,-2.2,-2.1]){k.bar([q,1.69,4.9],[q,1.67,4.80],.007,.8);k.lathe([q,1.67,4.80],[[0,0],[.013,.004],[.013,.016],[0,.02]],.7,8)}M('gray_felt_fedora_hat',-2.2,1.60,4.80,0,{s:.86,rx:-1.2});
+ /* 东北：条案、电话、镜子 */M('chinese_console_table',.70,0,-3.72,-HP,{s:[1,1.18,1.05]});near(.5,.92,-4.6,-2.84);M('ornate_mirror_01',.90,1.18,-3.72,-HP,{s:[1.5,1.5,1.5]});M('antique_ceramic_vase_01',.70,.78,-4.35,.4,.86);M('stack_of_books',.70,.78,-3.05,-HP+.2,.72);M('brass_vase_03',.70,.78,-3.36,0,1.1);M('vintage_telephone_wall_clock',.82,1.18,-2.62,-HP,.9);
+ /* 几盆植物，和墙上的画 */M('potted_plant_01',-6.42,0,-.18,.4,.98);near(-6.7,-6.15,-.45,.1);M('potted_plant_01',-3.1,0,-4.55,2,.72);near(-3.32,-2.88,-4.8,-4.32);M('potted_plant_02',-6.45,0,4.45,1,.8);near(-6.7,-6.2,4.2,4.7);M('hanging_picture_frame_03',-3.1,1.32,-4.91,0,.9);framed('bay',.52,1,-6.91,1.95,-.2,HP);
+ /* 里屋：床 */M('GothicBed_01',3.2,0,-.50,PI,{s:[1.02,.92,1.0]});near(2.42,3.98,-1.56,.52);for(const x of [2.1,4.32]){M('ClassicNightstand_01',x,0,.27,PI,{s:[.86,.84,.9]});/* 台灯 */k.lathe([x,.59,.28],[[.075,0],[.078,.015],[.03,.03],[.02,.06],[.05,.11],[.058,.16],[.035,.21],[.013,.23],[.013,.30]],.12,20);k.lathe([x,.86,.28],[[.155,0],[.10,.20]],.0,24);for(let i=0;i<12;i++){const a=i/12*2*PI;k.f.push(x+cos(a)*.156,.86,.28+sin(a)*.156,x+cos(a)*.101,1.06,.28+sin(a)*.101)}}near(1.84,2.36,.05,.52);near(4.06,4.58,.05,.52);M('alarm_clock_01',4.17,.59,.14,PI+.3,.85);M('coffee_mug',2.24,.59,.13,2,.8);M('stack_of_books',1.98,.59,.12,PI,.45);framed('lilies',1.0,1,3.2,2.05,.51,PI);
+ /* 小柜子：一扇门开着 */cupboard(k);near(5.52,6.72,-.1,.52);M('ceramic_vase_01',6.5,1.24,.26,0,.8);M('standing_picture_frame_02',5.78,1.24,.28,-HP+.25,.8);M('brass_vase_03',6.15,1.24,.28,0,1.05);framed('apples',.62,2,6.12,2.02,.50,PI);
+ M('GothicCommode_01',1.40,0,-3.75,HP,{s:[1,.8,.94]});near(1.08,1.7,-4.38,-3.12);M('ornate_mirror_01',1.10,1.10,-3.75,HP,{s:[1.75,1.62,1.7]});M('Chandelier_02',4,CH-.92,-2.6,0,{s:.98});M('ceramic_vase_02',1.36,.97,-4.18,0,.6);M('wooden_candlestick',1.36,.97,-3.30,0,.95);M('potted_plant_04',1.36,.97,-4.02,0,.9);
+ M('GreenChair_01',6.22,0,-4.18,-.8,1.0);near(5.88,6.56,-4.52,-3.84);M('side_table_tall_01',5.42,0,-4.52,0,.9);near(5.22,5.62,-4.72,-4.32);M('stack_of_books',5.42,.69,-4.52,.7,.62);M('potted_plant_02',1.55,0,-1.02,.8,.8);near(1.3,1.8,-1.12,-.78);
+ /* 厨房：一长条橱柜，自己搭；水槽、灶、壶是现成的 */
+ {const z0=4.34,z1=4.92,F=z0-.002;const door=(a,b,y0,y1,hy)=>{const q=k.L,R=(x0,x1,p0,p1,l)=>l.push(x0,p0,F,x1,p0,F,x1,p0,F,x1,p1,F,x1,p1,F,x0,p1,F,x0,p1,F,x0,p0,F);R(a+.012,b-.012,y0,y1,q);if(y1-y0>.25){R(a+.065,b-.065,y0+.055,y1-.055,q);R(a+.08,b-.08,y0+.07,y1-.07,k.f)}const m=(a+b)/2;if(hy)k.box(m-.05,m+.05,hy,hy+.014,F-.028,F-.014,.7);else k.lathe([b-.05,y1-.09,F-.02],[[0,-.008],[.013,0],[.013,.012],[0,.018]],.6,10,2)};
+  for(const [a,b] of [[3.36,5.60],[6.16,6.92]]){k.box(a,b,.1,.86,z0,z1,.03);k.box(a,b,0,.1,z0+.06,z1,.5)}k.box(2.66,5.62,.86,.90,z0-.03,z1,.12);k.box(6.14,6.92,.86,.90,z0-.03,z1,.12);k.box(2.66,2.70,0,.86,z0,z1,.05);
+  door(3.36,3.86,.13,.62);door(3.86,4.36,.13,.62);door(4.36,4.86,.13,.62);door(4.86,5.23,.13,.62);door(5.23,5.60,.13,.62);for(const [a,b] of [[3.36,4.36],[4.36,4.86],[4.86,5.60]])door(a,b,.655,.835,.74);door(6.16,6.54,.13,.62);door(6.54,6.92,.13,.62);door(6.16,6.92,.655,.835,.74);
+  M('washing_machine',3.03,0,4.63,PI,{s:[1.02,.99,.92]});M('kitchen_sink',4.35,.905-.28,4.62,PI,{s:[1.0,1,.9]});M('electric_stove',5.88,0,4.62,PI,{s:[1.02,1.05,.88]});near(2.66,6.92,4.3,4.92);
+  M('vintage_electric_kettle',5.77,.905,4.74,.7,.72);M('pot_enamel_01',6.0,.905,4.50,.4,.85);M('electric_toaster',2.83,.90,4.70,HP,.95);M('wooden_cutting_board',5.18,.90,4.60,.15,.85);M('food_apple_01',5.10,.93,4.58,0,.8);M('ceramic_teapot',3.62,.90,4.68,1.2,.85);for(const x of [3.78,3.88])M('coffee_mug',x,.90,4.62+(x-3.78)*.6,x*9,.8);M('vintage_microwave',6.56,.90,4.64,PI,{s:[.55,.6,.5]});for(const [x,q] of [[4.98,.9],[5.08,.75],[5.42,1]])M('glass_mason_jar',x,.90,4.80,0,q);
+  /* 挂杆上的锅铲 */k.bar([1.35,1.78,4.86],[2.2,1.78,4.86],.009,.6);for(const x of [1.4,2.15])k.bar([x,1.78,4.86],[x,1.78,4.92],.007,.6);for(const [n,x,s] of [['brass_pan_01',1.52,.95],['brass_pan_01',1.80,.8],['brass_pan_01',2.05,.66]])M(n,x,1.76-.225*s,4.85,0,{s,rx:HP});
+  /* 矮凳、菜篮 */M('wooden_stool_02',1.72,0,4.62,0,{s:[1.7,2.2,1.6]});M('wicker_basket_01',1.72,.40,4.62,.1,.9);M('food_pears_asian_01',1.68,.44,4.62,0,1.1);M('food_apple_01',1.84,.46,4.66,0,.95);M('food_apple_01',1.80,.46,4.55,1,.9);near(1.45,2.0,4.42,4.92)}
+ M('painted_wooden_cabinet_02',4.42,0,1.02,0,{s:[1,.92,.9]});near(3.9,4.94,.68,1.38);M('ceramic_teapot',4.2,1.03,1.1,-.6,.9);M('brass_pot_01',4.62,1.03,1.12,0,.75);for(const [n,x,y,s] of [['ceramic_vase_02',4.15,1.40,.6],['glass_mason_jar',4.4,1.40,1],['glass_mason_jar',4.52,1.40,.85],['jug_01',4.7,1.40,.7],['coffee_mug',4.15,1.72,.8],['coffee_mug',4.3,1.72,.8],['brass_vase_03',4.7,1.72,.9]])M(n,x,y,.92,0,s);
+ M('refrigerator',6.36,0,1.10,0,{s:[.94,1.06,.95]});near(5.98,6.74,.68,1.5);M('wicker_basket_02',6.36,1.80,1.08,0,1.0);
+ M('round_wooden_table_01',4.95,0,2.82,0,{s:[.76,.745,.76]});near(4.5,5.4,2.37,3.27);for(const [x,z,r] of [[4.12,2.80,HP+.05],[5.78,2.86,-HP-.08],[5.0,1.98,.08]]){M('painted_wooden_chair_02',x,0,z,r,.74);near(x-.22,x+.22,z-.22,z+.22)}M('brass_pot_02',4.95,.752,2.82,.5,.8);M('bananas',4.93,.80,2.82,.6,.42);M('food_pears_asian_01',5.02,.79,2.88,0,.9);M('coffee_mug',4.66,.752,2.62,0,.8);M('modern_ceiling_lamp_01',4.95,CH-1.18,2.75,0,{s:[1.15,1.24,1.15]});M('wall_clock',5.4,1.95,.69,0,.95);
+ /* 储物角 */M('wooden_crate_01',1.52,0,.96,0,.95);M('cardboard_box_01',1.42,.325,.94,HP+.1,.82);M('wooden_bucket_01',2.14,0,.92,0,.92);M('dustpan',2.12,.24,.92,.5,{s:.8,rx:-.7});M('watering_can_metal_01',1.82,.325,.92,1.8,.85);M('wooden_ladder',1.17,0,1.86,HP,{s:[.62,1.35,.35]});M('wooden_broom',2.55,0,.76,.0,{s:.98,rx:-.05});near(1.08,2.36,.68,1.16);k.box(1.08,2.42,1.78,1.815,.68,1.04,.2);for(const x of [1.25,2.25]){k.bar([x,1.78,.98],[x,1.55,.69],.012,.5)}M('cardboard_box_01',1.38,1.815,.86,HP,.7);M('wicker_basket_02',1.86,1.815,.86,0,.9);for(const x of [2.14,2.26])M('glass_mason_jar',x,1.815,.86,0,1);
+ k.done()}
+/* 小柜子：自己搭的，两扇门开着，里面有隔板 */
+function cupboard(k){const x0=5.52,x1=6.72,z0=.02,z1=.50,q=.025;k.box(x0+.03,x1-.03,0,.09,z0+.04,z1,.4);k.box(x0,x0+q,.09,1.18,z0,z1,.16);k.box(x1-q,x1,.09,1.18,z0,z1,.16);k.box(x0+q,x1-q,.09,.115,z0,z1,.2);k.box(x0+q,x1-q,.115,1.18,z1-.012,z1,.5);k.box(x0+q,x1-q,.80,.82,z0+.02,z1-.012,.12);k.box(x0+q,x1-q,.45,.47,z0+.02,z1-.012,.2);k.box(x0-.03,x1+.03,1.18,1.205,z0-.03,z1,.1);k.box(x0-.045,x1+.045,1.205,1.24,z0-.045,z1,.06);k.box(x0,x1,1.10,1.18,z0-.004,z0+.02,.14);
+ for(const s of [0,1]){const g=new THREE.Group();HG.add(g);g.position.set(s?x1-.01:x0+.01,0,z0);g.rotation.y=s?-1.95:1.95;const d=RK.kit(g,'H'),w=(x1-x0)/2-.014,a=s?-w:0,b=s?0:w;d.box(a,b,.10,1.09,-.022,0,.14);for(const zz of [-.0235,.0015]){for(const [p,r] of [[.17,.56],[.64,1.02]]){d.L.push(a+.07,p,zz,b-.07,p,zz,b-.07,p,zz,b-.07,r,zz,b-.07,r,zz,a+.07,r,zz,a+.07,r,zz,a+.07,p,zz);d.f.push(a+.095,p+.025,zz,b-.095,p+.025,zz,b-.095,p+.025,zz,b-.095,r-.025,zz,b-.095,r-.025,zz,a+.095,r-.025,zz,a+.095,r-.025,zz,a+.095,p+.025,zz)}}d.lathe([s?a+.04:b-.04,.62,-.022],[[0,-.028],[.016,-.022],[.016,-.012],[.007,0]],.6,12,2);d.done()}
+ /* 里面原来只有一床薄毯 */k.box(5.62,6.2,.47,.55,.10,.44,.08);k.box(5.62,6.2,.55,.62,.10,.44,.3)}
+function rectX(k,x,y0,y1,z0,z1){k.f.push(x,y0,z0,x,y0,z1,x,y0,z1,x,y1,z1,x,y1,z1,x,y1,z0,x,y1,z0,x,y0,z0)}
+/* 吊灯 */
+const lamps=new THREE.Group();scene.add(lamps);for(const [n,x,z,s,h] of [['Chandelier_01',-1.5,1.0,1.18,1.02],['Chandelier_01',-3,-2.45,1.05,.92]])RK.model(n,'H',lamps,x,CH-h,z,.3,{s});
+/* 带来的食物都在一只篮子里：先放在厨房台面上，后来抱进角落 */
+const FOOD=[3.24,.90,4.56],basket=new THREE.Group(),eats=[];scene.add(basket);{RK.model('wicker_basket_01','H',basket,0,0,0,0,{s:[1.22,1.35,1.12]});for(const [n,x,y,z,r,s,rx] of [['bread_loaf',-.12,.03,.02,.4,.85,0],['long_life_food',.10,.02,-.09,.08,.62,0],['milk_carton',.17,.02,.06,.3,.95,0],['russian_food_cans_01',.03,.02,.07,.3,.95,0],['bananas',-.02,.13,-.04,.5,.40,0],['food_apple_01',-.17,.13,-.06,0,.8,0],['food_apple_01',.09,.08,.09,2,.78,0]])eats.push(RK.model(n,'H',basket,x,y,z,r,{s}))}
+const setFood=()=>{scene.add(basket);basket.position.set(...FOOD);basket.rotation.set(0,PI,0);basket.visible=false;for(const e of eats)e.visible=true;pileBag.visible=true;pileHand.visible=true;pileShelf.visible=false},eat=k=>{for(const i of [[4,5],[2,6,0],[1]][k])eats[i].visible=false};
+/* 叠好的一摞衣服：箱子里一摞，抱在手里一摞，柜子里一摞 */
+const pile=par=>{const g=new THREE.Group();par.add(g);const k=RK.kit(g,'H');let y=0;for(const [w,d,h,t] of [[.30,.25,.05,.62],[.29,.24,.045,.06],[.30,.25,.04,.30],[.28,.235,.05,.02]]){k.box(-w/2,w/2,y,y+h,-d/2,d/2,t,0);for(const s of [-1,1]){k.L.push(-w/2,y,s*d/2,w/2,y,s*d/2,-w/2,y+h,s*d/2,w/2,y+h,s*d/2);k.f.push(-w/2,y+h*.5,s*(d/2+.001),w/2,y+h*.5,s*(d/2+.001));k.L.push(s*w/2,y,-d/2,s*w/2,y,d/2,s*w/2,y+h,-d/2,s*w/2,y+h,d/2,s*w/2,y,d/2,s*w/2,y+h,d/2,s*w/2,y,-d/2,s*w/2,y+h,-d/2)}y+=h}k.f.push(0,y+.001,-.117,0,y+.001,.02,-.05,y+.001,-.117,0,y+.001,-.05,.05,y+.001,-.117,0,y+.001,-.05);k.done();return g};
+/* 行李箱：摊开着，衣服翻出来了 */
+const bag=new THREE.Group();scene.add(bag);bag.visible=false;{const k=RK.kit(bag,'H'),fold=(x0,x1,y,z0,z1,h,t)=>{k.box(x0,x1,y,y+h,z0,z1,t);for(let i=1;i<3;i++)k.f.push(x0,y+h*i/3,z1+.002,x1,y+h*i/3,z1+.002);k.f.push((x0+x1)/2,y+h+.002,z0,(x0+x1)/2,y+h+.002,z1)};
+ k.box(-.38,.38,0,.02,-.25,.25,.45);for(const [a,b,c,d] of [[-.38,.38,-.25,-.235],[-.38,.38,.235,.25],[-.38,-.365,-.25,.25],[.365,.38,-.25,.25]])k.box(a,b,.0,.17,c,d,.5);const g=new THREE.Group();bag.add(g);g.position.set(0,.17,-.25);g.rotation.x=-1.85;const q=RK.kit(g,'H');q.box(-.38,.38,0,.10,0,.5,.45);q.box(-.35,.35,-.004,.0,.03,.47,.18);for(const x of [-.2,.2])q.bar([x,-.008,.05],[x,-.008,.45],.01,.7);q.done();
+fold(-.02,.33,.02,-.21,.0,.13,.22);fold(-.34,-.02,.02,.06,.22,.12,.02);fold(.02,.33,.02,.04,.22,.07,.7);k.box(-.02,.30,.15,.18,-.20,-.02,.0);for(const s of [-.24,.24])k.box(s-.03,s+.03,.10,.14,.25,.262,.1);
+ /* 拿出来搭在边上的一件 */k.quad(.05,[.36,.175,-.12],[.36,.175,.16],[.62,.012,.24],[.62,.012,-.18],1);k.quad(.1,[.62,.012,-.18],[.62,.012,.24],[.86,.012,.2],[.84,.012,-.2],1);for(const z of [-.06,.04,.12])k.f.push(.4,.155,z,.8,.015,z*1.4);k.done();bag.position.set(4.98,0,-1.2);bag.rotation.y=PI}
+const pileBag=pile(bag),pileHand=pile(new THREE.Group()),pileShelf=pile(scene);pileBag.position.set(-.195,.02,-.09);pileShelf.position.set(6.12,.82,.20);const PILE=[4.98+.195,.02,-1.2+.09];
+/* 大门：六块门芯，铜把手，信箱口，猫眼 */
+const leaf=new THREE.Group();leaf.position.set(-3.5,0,5);scene.add(leaf);{const k=RK.kit(leaf,'H');k.box(.015,1.085,.01,DH-.01,-.025,.025,.42);for(const s of [-1,1]){const w=s*.025,o=s*.034;for(const [x0,x1] of [[.12,.50],[.60,.98]])for(const [y0,y1] of [[.16,.78],[1.02,1.56],[1.68,2.12]]){for(const [a,b,c,d] of [[x0,x1,y0,y0+.035],[x0,x1,y1-.035,y1],[x0,x0+.035,y0+.035,y1-.035],[x1-.035,x1,y0+.035,y1-.035]])k.box(a,b,c,d,Math.min(w,o),Math.max(w,o),.32);k.box(x0+.08,x1-.08,y0+.08,y1-.08,Math.min(w,o),Math.max(w,o),.36)}
+  k.box(.94,1.04,.86,1.12,Math.min(w,s*.031),Math.max(w,s*.031),.12);k.lathe([.99,1.03,s*.058],[[0,-.024],[.026,-.018],[.032,0],[.026,.018],[0,.024]],.05,16,2);k.bar([.99,1.03,s*.02],[.99,1.03,s*.045],.011,.2);k.lathe([.99,.92,s*.030],[[.011,0],[.011,.004]],1,10,2);k.box(.40,.70,.86,.93,Math.min(w,s*.032),Math.max(w,s*.032),.15)}k.lathe([.55,1.62,.026],[[0,0],[.016,0],[.016,.008],[0,.008]],.1,12,2);for(const y of [.3,1.15,1.95])k.box(-.012,.03,y-.06,y+.06,-.034,-.02,.6);k.done()}
+/* 能推拉的那一扇窗：走在里侧的轨道上，推开后叠在右边那扇前面 */
+const sash=new THREE.Group(),SX=-7+.4+3.2/3+.0255,SW=3.2/3-.051;scene.add(sash);{const k=RK.kit(sash,'H'),w=SW,y0=.365,y1=2.085;for(const [a,b,c,d] of [[0,.045,y0,y1],[w-.045,w,y0,y1],[.045,w-.045,y0,y0+.075],[.045,w-.045,y1-.055,y1]])k.box(a,b,c,d,-.022,.022,.04);k.box(.012,.034,1.08,1.36,.036,.052,.7);for(const y of [1.10,1.32])k.box(.016,.030,y,y+.02,.022,.036,.7);k.f.push(.25,.9,0,.5,1.35,0,.36,.88,0,.54,1.2,0);k.done();sash.position.set(SX,0,-4.922);
+ const g=new THREE.Group();scene.add(g);const r=RK.kit(g,'H');r.box(-5.56,-3.4,.325,.358,-4.95,-4.888,.10);r.box(-5.56,-3.4,2.092,2.13,-4.95,-4.888,.10);r.box(-5.56,-3.4,.358,.363,-4.926,-4.918,.4,0);r.done()}
+/* ---------- 门廊：四根细柱，小山墙，两级台阶 ---------- */
+{const g=new THREE.Group();scene.add(g);g.name='porch';const k=RK.kit(g,'H'),x0=-4.25,x1=-1.65,zf=6.45;k.box(x0,x1,-.06,-.004,5.1,zf,.06);for(let x=x0+.13;x<x1;x+=.13)k.f.push(x,-.002,5.1,x,-.002,zf);k.box(x0+.35,x1-.35,-.06,-.03,zf,zf+.34,.1);
+ for(const x of [x0+.14,x1-.14])for(const z of [zf-.14,5.2]){k.box(x-.09,x+.09,-.004,.10,z-.09,z+.09,.05);k.lathe([x,.1,z],[[.075,0],[.08,.03],[.06,.06],[.058,.5],[.05,2.12],[.062,2.15],[.05,2.18],[.085,2.23]],.02,16);k.box(x-.095,x+.095,2.33,2.39,z-.095,z+.095,.03);for(let i=0;i<8;i++){const a=i/8*2*PI;k.f.push(x+cos(a)*.059,.66,z+sin(a)*.059,x+cos(a)*.051,2.2,z+sin(a)*.051)}}
+ k.box(x0,x1,2.39,2.58,zf-.24,zf-.04,.03);for(const x of [x0+.04,x1-.24])k.box(x,x+.2,2.39,2.58,5.08,zf-.24,.05);k.box(x0-.08,x1+.08,2.58,2.64,5.08,zf+.06,.03);const xm=(x0+x1)/2,yr=3.18;/* 小山墙和两坡 */k.tri(.04,x0-.02,2.64,zf-.06,x1+.02,2.64,zf-.06,xm,yr-.05,zf-.06);for(const s of [-1,1]){const e=s<0?x0-.16:x1+.16;k.quad(s<0?.16:.10,[e,2.62,5.08],[e,2.62,zf+.12],[xm,yr+.04,zf+.12],[xm,yr+.04,5.08],1);for(let i=1;i<9;i++){const x=mix(e,xm,i/9),y=mix(2.62,yr+.04,i/9)+.004;k.f.push(x,y,5.08,x,y,zf+.12)}k.bar([e,2.60,zf+.10],[xm,yr+.02,zf+.10],.03,.05);k.L.push(e,2.60,zf+.13,xm,yr+.05,zf+.13)}for(let y=2.76;y<3.05;y+=.09){const u=(3.14-y)/.5*1.24;k.f.push(xm-u,y,zf-.055,xm+u,y,zf-.055)}
+ /* 栏杆 */for(const x of [x0+.14,x1-.14]){k.bar([x,.92,5.28],[x,.92,zf-.22],.025,.05);k.bar([x,.14,5.28],[x,.14,zf-.22],.018,.05);for(let z=5.36;z<zf-.24;z+=.11)k.bar([x,.14,z],[x,.92,z],.011,.05)}
+ /* 门牌、壁灯、门垫、门铃 */k.box(-1.98,-1.74,1.62,1.80,5.08,5.11,.0);const no=(x,d)=>{for(const [a,b,c,e] of d)k.L.push(x+a*.05,1.665+b*.09,5.114,x+c*.05,1.665+e*.09,5.114)};no(-1.93,[[0,0,0,1],[0,1,1,1],[1,1,1,0],[1,0,0,0]]);no(-1.86,[[0,1,1,1],[1,1,0,0],[0,0,1,0]]);no(-1.79,[[.5,0,.5,1]]);k.box(-3.42,-2.48,-.004,.012,5.22,5.72,.45);for(let i=0;i<18;i++)k.f.push(-3.4+i*.052,.014,5.24,-3.4+i*.052,.014,5.70);k.box(-2.22,-2.16,1.18,1.30,5.08,5.10,.1);k.lathe([-2.19,1.24,5.10],[[.014,0],[.014,.008],[0,.01]],.8,10,2);
+ for(const x of [-3.82]){k.box(x-.05,x+.05,1.78,1.96,5.08,5.105,.6);k.bar([x,1.9,5.1],[x,1.96,5.22],.008,.8);k.lathe([x,1.66,5.22],[[.0,0],[.035,.01],[.05,.04],[.065,.22],[.075,.225],[.03,.29],[.008,.32]],.08,6)}k.done()}
+/* 屋外靠墙的东西 */
+{const g=new THREE.Group();scene.add(g);const O=(n,x,y,z,r,o)=>RK.model(n,'H',g,x,y,z,r,typeof o==='number'?{s:o}:o);for(const x of [-5.95,-4.72,3.1,4.35,5.6]){O('planter_box_02',x,-.06,5.36,0,[1,.9,.9]);for(const q of [-.38,-.13,.13,.38])O('potted_plant_04',x+q,.10,5.36+(q*7%.06),q*9,1.55+.25*sin(q*30+x));}O('wheeled_trash_bin',1.92,-.06,5.62,.1,.9);O('garden_hose_wall_mounted_01',-1.12,.75,5.22,0,.95);O('roadster_bicycle',.52,-.05,5.52,HP+.03,{s:.98,rz:0});O('park_bench',4.2,-.06,8.7,PI,.95);O('roadster_bicycle',-6.6,-.05,8.8,HP-.1,.98);O('rural_metal_mailbox',-1.85,-.06,9.35,PI,.98);O('aircon',7.32,1.5,.65,HP,.9);O('plastic_monobloc_chair_01',-8.1,-.06,2.2,-HP+.4,.9);O('plastic_monobloc_chair_01',-8.2,-.06,3.4,-HP-.5,.9);O('utility_box_01',7.3,-.06,-4.6,HP,.95);for(const x of [-8.1,7.9])O('street_lamp_01',x,-.06,9.5,x<0?0:PI,.98);
+ /* 白木栅栏 */const k=RK.kit(g,'H');const fence=(x0,z0,x1,z1)=>{const L=hypot(x1-x0,z1-z0),m=Math.round(L/.145),q=x1!==x0;for(let i=0;i<=m;i++){const x=mix(x0,x1,i/m),z=mix(z0,z1,i/m),post=i%14===0||i===m,h=post?.98:.80,w=post?.045:.034;q?k.box(x-w,x+w,-.06,h,z-.012,z+.012,.0):k.box(x-.012,x+.012,-.06,h,z-w,z+w,.0);if(!post){q?(k.L.push(x-w,h,z,x,h+.05,z,x,h+.05,z,x+w,h,z)):(k.L.push(x,h,z-w,x,h+.05,z,x,h+.05,z,x,h,z+w))}}for(const y of [.18,.6]){q?k.box(x0,x1,y,y+.05,z0-.04,z0-.014,.04):k.box(x0-.04,x0-.014,y,y+.05,z0,z1,.04)}};fence(-9.2,9.8,-3.85,9.8);fence(-2.05,9.8,9.2,9.8);k.done()}
+/* ---------- 四面的邻居：每家一个阳台，都挂着窗帘 ---------- */
+const bodies=[],E0=[],GLASS=Array(6).fill(flat('#dcdcd8'));
+for(let side=0;side<4;side++){
+  const g=new THREE.Group();g.rotation.y=[0,PI/2,-PI/2,PI][side];scene.add(g);const d=side===3?Z+FAR+1:side===0?Z+FAR:X+FAR,e=[],w=side%3===0?12.5:11,body=new THREE.Group(),be=[],bf=[];g.add(body);bodies.push(body);
   {const b=-d-.75,FL=[5,4,6,4][side],top=FL*3+.5,us=SPOTS.filter(q=>q[2]===side).map(q=>[q[0],-q[1],q[1],-q[0]][side]).sort((p,q)=>p-q);let sd=side*97+13;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;
   const bb=(x0,x1,y0,y1,z0,z1,e=bf,m=LIGHT)=>box(x0,x1,y0,y1,z0,z1,m,e,body),rect=(x0,x1,y0,y1,z=b+.006,e=bf)=>loop([[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]],e);
   bb(-w,w,-.05,top,-d-5.5,b,be);bb(-w-.16,w+.16,top,top+.26,-d-5.66,b+.16,be);bb(-w-.06,w+.06,top+.26,top+.62,b-.02,b+.08,be);bb(-w-.06,w+.06,top+.26,top+.62,-d-5.58,-d-5.48,be);for(const q of [-w-.06,w-.04])bb(q,q+.1,top+.26,top+.62,-d-5.5,b,be);
@@ -194,35 +308,42 @@ const bodies=[],E0=[],GLASS=Array(6).fill(flat('#dcdcd8')),can0=(p,e,x,y0,z,rad,
   for(const q of [-w-.004,w+.004])for(let l=0;l<FL;l++)for(const z of [-d-4.6,-d-2.6]){loop([[q,l*3+1.1,z],[q,l*3+1.1,z+1],[q,l*3+2.4,z+1],[q,l*3+2.4,z]],be);bf.push([q,l*3+1.1,z+.5],[q,l*3+2.4,z+.5])}
   seg(be,black,body);seg(bf,fine,body);
   loop([[-w,-.05,b],[w,-.05,b],[w,-.05,-d-5.5],[-w,-.05,-d-5.5]],E0[side]=[]);seg(E0[side],fine,g)}
-  const fe=[];
+
+  /* 阳台 */
+  const k=RK.kit(g,'H'),M=(n,x,y,z,r,o)=>RK.model(n,'H',g,x,y,z,r,typeof o==='number'?{s:o}:o);
   for(const s of SPOTS.filter(q=>q[2]===side)){const u=[s[0],-s[1],s[1],-s[0]][side];
-    for(let l=0;l<LV;l++){const y=.15+l*3,f=-d+.48,b=-d-.745;box(u-1.12,u+1.12,y-.13,y,-d-.75,-d+.5,LIGHT,e,g);
-      e.push([u-1.12,y+1.02,f],[u+1.12,y+1.02,f],[u-1.12,y+1.02,f],[u-1.12,y+1.02,b],[u+1.12,y+1.02,f],[u+1.12,y+1.02,b]);
-      for(let i=0;i<=8;i++){const q=u-1.12+i*.28;e.push([q,y,f],[q,y+1.02,f])}
-      for(const q of [-.85,0,.85])e.push([u+q,y,b],[u+q,y+2.2,b]);e.push([u-.85,y+2.2,b],[u+.85,y+2.2,b]);
-      const n=Math.abs(Math.round(s[0]*3+s[1]*5))+l*7+side*3;
-      /* 他们都有窗帘 */
-      for(const [p,w] of [[-.82,.42],[.4,.42]])for(let i=0;i<5;i++){const q=u+p+w*i/4;fe.push([q,y+.03,b+.004],[q+(i%2?.02:-.02),y+1.1,b+.004],[q+(i%2?.02:-.02),y+1.1,b+.004],[q,y+2.17,b+.004])}
-      if(n%3===0){box(u+.72,u+.98,y,y+.26,f-.36,f-.1,LIGHT,fe,g);sprout(u+.85,y+.25,f-.23,.62,fe,9,n)}
-      if(n%4===1){fe.push([u-1.1,y+1.9,f-.3],[u+.2,y+1.9,f-.3]);for(const [q,w,h] of [[-.95,.3,.55],[-.55,.22,.4],[-.2,.28,.62]]){add(plane(w,h),cloth,u+q,y+1.9-h/2,f-.3,g);loop([[u+q-w/2,y+1.9,f-.298],[u+q+w/2,y+1.9,f-.298],[u+q+w/2,y+1.9-h,f-.298],[u+q-w/2,y+1.9-h,f-.298]],fe)}}
-      if(n%5===2){box(u-.95,u-.6,y+.4,y+.44,f-.6,f-.25,LIGHT,fe,g);box(u-.95,u-.91,y+.44,y+.85,f-.6,f-.25,LIGHT,fe,g);for(const q of [-.93,-.62])for(const z of [-.58,-.27])fe.push([u+q,y,f+z],[u+q,y+.4,f+z])}
-      if(n%4===2){box(u+1.2,u+1.7,y+1.2,y+1.55,b,b+.25,LIGHT,fe,g);loop(Array.from({length:16},(_,i)=>[u+1.4+cos0(i/16)*.12,y+1.375+sin0(i/16)*.12,b+.253]),fe)}}}
-  seg(e,black,g);seg(fe,fine,g);
-}
-/* 坡屋顶：瓦线、山墙、檐沟、烟囱。结尾时整个掀起来 */
-const roof=new THREE.Group();scene.add(roof);{const e=[],f=[],ox=X+.55,oz=Z+.62,y0=CH-.02,rise=2.75,yy=z=>y0+rise*(1-Math.abs(z)/oz),tile=flat('#eeeeea',{side:THREE.DoubleSide}),under=flat('#d9d9d4',{side:THREE.DoubleSide});
-  for(const q of [-1,1]){const L=Math.hypot(oz,rise),m=add(plane(ox*2,L),tile,0,y0+rise/2+.09,q*oz/2,roof);m.rotation.x=-Math.PI/2+q*Math.atan2(rise,oz);for(let i=1;i<13;i++){const z=q*oz*i/13;f.push([-ox,yy(z)+.1,z],[ox,yy(z)+.1,z]);const z2=q*oz*(i+1)/13;for(let x=-ox+(i%2?.2:.42);x<ox;x+=.44)f.push([x,yy(z)+.1,z],[x,yy(z2)+.1,z2])}
-    box(-ox,ox,y0-.07,y0+.1,q*oz-.05,q*oz+.05,LIGHT,e,roof);box(-ox,ox,y0-.02,y0+.07,q*oz+(q>0?.05:-.14),q*oz+(q>0?.14:-.05),LIGHT,e,roof);const s=add(plane(ox*2,oz-Z),under,0,y0-.06,q*(Z+oz)/2,roof);s.rotation.x=Math.PI/2}
-  for(const q of [-1,1]){const g=new THREE.BufferGeometry(),x=q*(X+.08);g.setAttribute('position',new THREE.Float32BufferAttribute([x,y0,-oz+.1,x,y0,oz-.1,x,y0+rise,0],3));roof.add(new THREE.Mesh(g,flat('#e6e6e2',{side:THREE.DoubleSide})));for(const w of [q*ox,q*(ox-.02)])e.push([w,y0+.1,-oz],[w,y0+rise+.1,0],[w,y0+rise+.1,0],[w,y0+.1,oz],[w,y0-.07,-oz],[w,y0+rise-.07,0],[w,y0+rise-.07,0],[w,y0-.07,oz]);loop(Array.from({length:22},(_,i)=>[x+q*.01,y0+1.2+sin0(i/22)*.38,cos0(i/22)*.38]),e);e.push([x+q*.01,y0+.82,0],[x+q*.01,y0+1.58,0],[x+q*.01,y0+1.2,-.38],[x+q*.01,y0+1.2,.38]);for(let y=.35;y<rise;y+=.3){const z=oz*(1-y/rise)-.1;if(z>.1)f.push([x+q*.006,y0+y,-z],[x+q*.006,y0+y,z])}}
-  box(-ox,ox,y0+rise+.04,y0+rise+.17,-.09,.09,LIGHT,e,roof);
-  box(3.2,4.0,y0+1.2,y0+rise+1.05,-1.9,-1.25,LIGHT,e,roof);box(3.12,4.08,y0+rise+1.05,y0+rise+1.17,-1.98,-1.17,LIGHT,e,roof);for(const x of [3.42,3.78]){add(new THREE.CylinderGeometry(.1,.12,.34,16),flat('#e3e3df'),x,y0+rise+1.34,-1.57,roof);loop(Array.from({length:16},(_,i)=>[x+cos0(i/16)*.1,y0+rise+1.51,-1.57+sin0(i/16)*.1]),e)}for(let y=.2;y<rise-.3;y+=.17)f.push([3.2,y0+1.2+y,-1.247],[4,y0+1.2+y,-1.247]);
-  seg(e,black,roof);seg(f,fine,roof)}
+    for(let l=0;l<LV;l++){const y=.15+l*3,f=-d+.48,b=-d-.75,n=Math.abs(Math.round(s[0]*3+s[1]*5))+l*7+side*3;
+      k.box(u-1.16,u+1.16,y-.15,y-.03,b,f+.04,.06);k.box(u-1.2,u+1.2,y-.03,y,b,f+.08,.02);if(l)for(const q of [-.95,.95]){k.box(u+q-.05,u+q+.05,y-.42,y-.15,b,b+.12,.12);k.bar([u+q,y-.18,b+.8],[u+q,y-.40,b+.06],.035,.12)}
+      /* 栏杆：上下横梁，竖杆，转角柱 */
+      for(const [y0,h,q] of [[y+.07,.03,.012],[y+.99,.045,.032]]){k.box(u-1.12,u+1.12,y0,y0+h,f-q,f+q,.55);for(const e of [-1.12,1.12])k.box(u+e-q,u+e+q,y0,y0+h,b,f,.55)}
+      for(const q of [-1.12,1.12]){k.box(u+q-.028,u+q+.028,y,y+1.08,f-.028,f+.028,.6);k.lathe([u+q,y+1.08,f],[[.0,0],[.035,.01],[.035,.05],[0,.07]],.6,8,1,0)}
+      if(n%3===1)for(let i=0;i<4;i++){const a=u-1.12+i*.56,m=a+.28;k.bar([a,y+.1,f],[a,y+.99,f],.009,.6);for(const o of [-.09,0,.09])k.bar([m+o,y+.1,f],[m+o*(o?1.6:1),y+.99,f],.007,.6);k.bar([a,y+.1,f],[m,y+.55,f],.006,.6);k.bar([a+.56,y+.1,f],[m,y+.55,f],.006,.6);k.bar([a,y+.99,f],[m,y+.55,f],.006,.6);k.bar([a+.56,y+.99,f],[m,y+.55,f],.006,.6)}
+      else for(let i=1;i<18;i++)k.bar([u-1.12+i*2.24/18,y+.1,f],[u-1.12+i*2.24/18,y+.99,f],.0075,.6);
+      for(const e of [-1.12,1.12])for(let i=1;i<9;i++)k.bar([u+e,y+.1,b+i*.137],[u+e,y+.99,b+i*.137],.0075,.6);
+      /* 落地门：里面是暗的，窗帘撩在两边 */
+      const z=b+.004;k.quad(.74,[u-.88,y,z],[u+.88,y,z],[u+.88,y+2.2,z],[u-.88,y+2.2,z]);for(const [p,q,r,t] of [[-.98,-.86,0,2.3],[.86,.98,0,2.3]])k.box(u+p,u+q,y+r,y+t,b,b+.06,.02);k.box(u-1.02,u+1.02,y+2.2,y+2.34,b,b+.08,.02);k.box(u-.88,u+.88,y,y+.04,b,b+.05,.2);
+      for(const [a,c] of [[-.84,-.30-.05*(n%3)],[.30+.06*(n%2),.84]]){const m=7;for(let i=0;i<m;i++){const p=a+(c-a)*i/m,q=a+(c-a)*(i+1)/m,zz=j=>b+.02+(j%2)*.03;k.quad(i%2?.02:.10,[u+p,y+.05,zz(i)],[u+q,y+.05,zz(i+1)],[u+q,y+2.17,zz(i+1)],[u+p,y+2.17,zz(i)]);k.f.push(u+q,y+.05,zz(i+1),u+q,y+2.17,zz(i+1))}k.L.push(u+(a<0?c:a),y+.05,b+.03,u+(a<0?c:a),y+2.17,b+.03)}k.bar([u-.9,y+2.17,b+.05],[u+.9,y+2.17,b+.05],.012,.5);
+      if(n%5<2){k.box(u-.09,u+.09,y+2.44,y+2.5,b,b+.12,.5);k.lathe([u,y+2.30,b+.1],[[.0,0],[.06,.02],[.07,.09],[.03,.15]],.0,10,1,0)}
+      /* 花草、椅子、晾着的衣服、空调 */
+      if(n%3===0)M(n%2?'potted_plant_01':'potted_plant_02',u+.86,y,f-.24,n,n%2?.62:.72);if(n%4===3){M('potted_plant_04',u-.92,y,f-.18,n,1.5);M('potted_plant_04',u-.66,y,f-.16,n+2,1.2)}if(n%5===2)M('plastic_monobloc_chair_01',u-.78,y,b+.42,.5,.82);if(n%7===5){M('planter_box_02',u,y+.62,f+.24,0,.8);for(const q of [-.3,0,.3])M('potted_plant_04',u+q,y+.79,f+.24,q*9+n,1.35)}
+      if(n%4===1){k.bar([u-1.1,y+1.98,f-.3],[u-.1,y+1.98,f-.3],.006,.8);for(const [q,a,h,t] of [[-.92,.30,.55,.05],[-.55,.22,.42,.35],[-.24,.26,.62,.12]]){k.box(u+q-a/2,u+q+a/2,y+1.98-h,y+1.985,f-.31,f-.29,t);k.f.push(u+q,y+1.98-h,f-.288,u+q+.02,y+1.9,f-.288)}}
+      if(n%4===2)M('aircon',u+1.52,y+1.0,b+.2,0,.72)}}
+  k.done()}
+/* ---------- 坡屋顶：一层压一层的瓦、檐沟、落水管、博风板、烟囱。结尾时整个掀起来 ---------- */
+const roof=new THREE.Group();scene.add(roof);{const k=RK.kit(roof,'H'),ox=X+.5,oz=Z+.62,y0=CH-.02,rise=2.75,yy=z=>y0+rise*(1-abs(z)/oz),nr=17;
+  for(const q of [-1,1]){for(let i=0;i<nr;i++){const z0=q*oz*(1-i/nr),z1=q*oz*(1-(i+1)/nr),a=yy(z0)+.115,b=yy(z1)+.07;k.quad(i%2?.10:.075,[-ox,a,z0],[ox,a,z0],[ox,b,z1],[-ox,b,z1]);k.quad(.42,[-ox,a-.045,z0],[ox,a-.045,z0],[ox,a,z0],[-ox,a,z0]);k.L.push(-ox,a,z0,ox,a,z0);const s=.34;for(let x=-ox+(i%2?s/2:0);x<ox;x+=s){k.f.push(x,a+.002,z0,x,b+.002,z1);if(rnd()<.10)k.quad(rnd()<.5?.17:.03,[x,a+.003,z0],[Math.min(ox,x+s),a+.003,z0],[Math.min(ox,x+s),b+.003,z1],[x,b+.003,z1])}}
+    /* 檐口：底板、檐沟、落水管 */k.quad(.16,[-ox,y0-.06,q*Z],[ox,y0-.06,q*Z],[ox,y0-.06,q*oz],[-ox,y0-.06,q*oz]);k.box(-ox,ox,y0-.08,y0+.07,Math.min(q*oz,q*(oz-.03)),Math.max(q*oz,q*(oz-.03)),.02);const G=q*(oz+.07);for(let i=0;i<6;i++){const a=PI*i/6,b=PI*(i+1)/6,P=t=>[y0+.06-sin(t)*.075,G-cos(t)*.07];const [ya,za]=P(a),[yb,zb]=P(b);k.quad(.12+.03*i,[-ox-.05,ya,za],[ox+.05,ya,za],[ox+.05,yb,zb],[-ox-.05,yb,zb]);for(const x of [-ox-.05,ox+.05])k.L.push(x,ya,za,x,yb,zb)}k.L.push(-ox-.05,y0+.06,G-.07,ox+.05,y0+.06,G-.07,-ox-.05,y0+.06,G+.07,ox+.05,y0+.06,G+.07);for(let x=-ox+.4;x<ox;x+=.9)k.box(x-.01,x+.01,y0-.02,y0+.07,G-.075,G+.075,.3);
+    for(let x=-ox+.25;x<ox;x+=.55)k.box(x-.035,x+.035,y0-.13,y0-.06,Math.min(q*(Z+.09),q*(oz-.04)),Math.max(q*(Z+.09),q*(oz-.04)),.06)}
+  for(const q of [-1,1]){const x=q*(X+.08);k.tri(.05,x,y0,-oz+.1,x,y0,oz-.1,x,y0+rise,0);for(let y=.165;y<rise;y+=.165){const z=oz*(1-y/rise)-.1;if(z>.1)k.f.push(x+q*.004,y0+y,-z,x+q*.004,y0+y,z)}
+    /* 博风板 */for(const s of [-1,1]){const A=(x,z,d)=>[x,yy(z)+d,z],x0=q*(ox-.02),x1=q*(ox+.02);for(const xx of [x0,x1])k.quad(.02,A(xx,s*oz,-.14),A(xx,0,-.14),A(xx,0,.10),A(xx,s*oz,.10),1);k.quad(.1,A(x0,s*oz,-.14),A(x0,0,-.14),A(x1,0,-.14),A(x1,s*oz,-.14))}
+    /* 山墙上的圆窗 */const c=[x+q*.02,y0+1.28,0];k.disc(c,.46,.03,0,32);k.disc([x+q*.025,y0+1.28,0],.36,.72,0,32);k.ring([x+q*.03,y0+1.28,0],.46,0,k.L,32);k.ring([x+q*.03,y0+1.28,0],.36,0,k.L,32);k.box(Math.min(x,x+q*.05),Math.max(x,x+q*.05),y0+.92,y0+1.64,-.018,.018,.02);k.box(Math.min(x,x+q*.05),Math.max(x,x+q*.05),y0+1.262,y0+1.298,-.36,.36,.02)}
+  for(let x=-ox;x<ox-.01;x+=ox/19){k.box(x,x+ox/19-.012,y0+rise+.05,y0+rise+.15,-.10,.10,.13);k.box(x,x+ox/19-.012,y0+rise+.15,y0+rise+.18,-.055,.055,.10)}
+  /* 烟囱：砖砌，正好在壁炉上头 */{const a=.55,b=1.25,c=.62,d=1.38,t=y0+rise+.95;k.box(a,b,y0+1.9,t,c,d,.16);for(let y=y0+2.0,i=0;y<t;y+=.085,i++){for(const z of [c-.003,d+.003]){k.f.push(a,y,z,b,y,z);for(let x=a+(i%2?.12:.23);x<b;x+=.233)k.f.push(x,y,z,x,Math.min(t,y+.085),z)}for(const x of [a-.003,b+.003]){k.f.push(x,y,c,x,y,d);for(let z=c+(i%2?.12:.23);z<d;z+=.233)k.f.push(x,y,z,x,Math.min(t,y+.085),z)}}k.box(a-.06,b+.06,t,t+.08,c-.06,d+.06,.06);k.box(a-.02,b+.02,t+.08,t+.15,c-.02,d+.02,.1);for(const z of [.82,1.18])k.lathe([.9,t+.15,z],[[.12,0],[.10,.05],[.095,.30],[.125,.32],[.125,.37],[.09,.37]],.2,18)}
+  k.done()}
+/* 落水管留在墙上 */{const g=new THREE.Group();scene.add(g);const k=RK.kit(g,'H');for(const x of [-7.02,7.02])for(const z of [-1,1]){const zz=z*5.18;k.bar([x,.1,zz],[x,CH-.35,zz],.045,.1);k.bar([x,CH-.35,zz],[x,CH-.04,z*5.66],.045,.1);k.bar([x,.1,zz],[x,-.02,z*5.36],.045,.1);for(const y of [.6,1.7,2.6])k.box(x-.06,x+.06,y,y+.04,zz-.06,zz+.06,.3)}k.done()}
 /* 院子与街道：铺地、路灯、长椅、自行车、圆树 */
 for(let q=-12;q<=12;q+=1.5){for(const [a,b] of [[-10.6,-5.4],[5.4,9.9]])F.push([q,-.05,a],[q,-.05,b])}for(const z of [-10.4,-8.9,-7.4,-5.9,5.9,7.4,8.9])F.push([-12,-.05,z],[12,-.05,z]);
 for(const z of [9.9,10.05,12.0])E.push([-24,-.05,z],[24,-.05,z]);for(let q=-22;q<24;q+=2.4)F.push([q,-.05,10.95],[q+1.3,-.05,10.95]);
-for(const [x,z] of [[-7.9,9.4],[7.6,9.4]]){can(x,z,.05,-.05,3.7,'#e3e3df',E,12);can(x,z,.11,-.05,.25,'#e3e3df',E,16);can(x,z,.17,3.7,4.05,'#fff',E,20)}
-K(3.4,4.9,.36,.41,8.6,9.02);K(3.4,4.9,.5,.8,9.02,9.06);for(const x of [3.5,4.72])K(x,x+.07,-.05,.36,8.66,8.98,F);
-{const B=(x,z,k)=>{const ring=(c,q)=>loop(Array.from({length:26},(_,i)=>[c+cos0(i/26)*q,.29+sin0(i/26)*q,z]),E);for(const c of [x,x+1.02]){ring(c,.33);ring(c,.3);for(let i=0;i<8;i++)F.push([c,.29,z],[c+cos0(i/8)*.3,.29+sin0(i/8)*.3,z])}const P=[[x,.29],[x+.3,.78],[x+.8,.8],[x+.46,.27],[x+.3,.78],[x+.27,.9]];for(let i=1;i<P.length;i++)E.push([...P[i-1],z],[...P[i],z]);E.push([x,.29,z],[x+.46,.27,z],[x+1.02,.29,z],[x+.76,.98,z],[x+.76,.98,z],[x+.93,1.02,z],[x+.17,.91,z],[x+.38,.91,z])};B(-6.2,8.9);B(1.4,5.35)}
 for(const [x,z,h,k] of [[-10.2,7.6,4.6,1],[10.4,7.4,5,2],[-10.4,-8.7,4.8,3],[10.2,-8.9,4.4,4]]){tree(x,z,h,E,F,k);loop([[x-.55,-.045,z-.55],[x+.55,-.045,z-.55],[x+.55,-.045,z+.55],[x-.55,-.045,z+.55]])}
 /* 更远处的城市，只在屋里和街上看得见 */
 const city=new THREE.Group();scene.add(city);{const far0=new THREE.LineBasicMaterial({color:'#c6c6c1'}),pale=Array(6).fill(flat('#fbfbfa')),e=[];let sd=41;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;
@@ -230,52 +351,131 @@ for(let i=0;i<34;i++){const a=i/34*Math.PI*2+rn()*.12,q=34+rn()*22,x=cos0(a/Math
   const ax=Math.abs(x)>Math.abs(z),f=(ax?x:z)>0?-1:1;for(let y=1.6;y<h-1.4;y+=2.6)for(let u=-w+.7;u<w-.9;u+=1.6){const c=ax?x+f*(w+.02):z+f*(w+.02),P=(p,v)=>ax?[c,y+v,z+u+p]:[x+u+p,y+v,c];loop([P(0,0),P(.8,0),P(.8,1.3),P(0,1.3)],e)}}
 seg(e,far0,city)}
 seg(E);seg(F,fine);flush();
+/* ---------- 人 ---------- */
+const max0=v=>Math.max(0,v),sst=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)},rn=RK.rn,CROWD={indexOf:()=>0};
+/* ---------- 人：现成的风格化角色，带骨骼；明暗跟着所在房间的纸色走 ---------- */
+const UP2={paper:{value:ZN.P.paper},ink:{value:ZN.P.ink}},LITP='uniform vec3 paper,ink;float lit(vec3 n){float d=dot(n,normalize(vec3(.42,.80,.44)));return d>.22?1.:d>-.25?.87:.74;}',NEARF=(near)=>near?`if(distance(w,cameraPosition)<${near})discard;`:'';
+const PEO=(()=>{const DAY='float day(){return 1.;}',uni=o=>o,OBJ=t=>new THREE.ShaderMaterial({uniforms:{t:{value:t},...UP2},vertexShader:'',fragmentShader:LITP+'uniform float t;varying vec3 w,n;void main(){gl_FragColor=vec4(mix(ink,paper,t*lit(normalize(n))),1.);}'}),HUL=()=>new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:UP2,vertexShader:'',fragmentShader:'uniform vec3 paper,ink;varying vec3 w,n;void main(){gl_FragColor=vec4(ink,1.);}'});
+/* ---------- 人：VRoid 示例角色拆开重拼，带骨骼。朝向 +z，左手在 +x ---------- */
+const un=(b,T)=>new T(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer),mg=new Map(),geo=d=>{if(mg.has(d))return mg.get(d);const q=un(d.v,Uint16Array),p=new Float32Array(q.length),g=new THREE.BufferGeometry(),A=(n,a,k,z)=>g.setAttribute(n,new THREE.BufferAttribute(a,k,z));for(let i=0;i<q.length;i++)p[i]=d.lo[i%3]+(d.hi[i%3]-d.lo[i%3])*q[i]/65535;A('position',p,3);A('normal',un(d.n,Int8Array),3,true);if(d.j){A('skinIndex',un(d.j,Uint8Array),4);A('skinWeight',un(d.w,Uint8Array),4,true)}g.setIndex(new THREE.BufferAttribute(un(d.f,Uint16Array),1));mg.set(d,g);return g};
+const VSK=h=>`#include <common>
+#include <skinning_pars_vertex>
+varying vec3 w,n;void main(){
+#include <skinbase_vertex>
+vec3 objectNormal=normal,transformed=position;
+#include <skinnormal_vertex>
+#include <skinning_vertex>
+vec4 q=modelMatrix*vec4(transformed,1.);w=q.xyz;n=mat3(modelMatrix)*objectNormal;vec4 v=viewMatrix*q;${h?`vec3 m=normalize(mat3(viewMatrix)*n+1e-6);v.xyz+=m*(.0007+.00105*min(-v.z,14.));`:''}gl_Position=projectionMatrix*v;}`;
+const skin={},SK=(t,sk)=>{const k=t+'_'+sk;if(!skin[k]){const m=OBJ(t,0);m.fragmentShader=m.fragmentShader.replace('*(1.-sil)','');m.side=THREE.DoubleSide;m.vertexShader=VSK(0);m.skinning=!!sk;skin[k]=m}return skin[k]},HK=[0,1].map(s=>{const m=HUL(0);m.vertexShader=VSK(1);m.skinning=!!s;return m});
+const BLOB=new THREE.Mesh(new THREE.CircleGeometry(.27,28),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:uni({}),vertexShader:'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',fragmentShader:DAY+`void main(){if(day()<.5)discard;gl_FragColor=vec4(vec3(.86),1.);}`}));
+const FOLK=[],Y_=new V3(0,1,0),qa=new THREE.Quaternion();
+function person(body,head,tone,hs=.9,sc=.97){const D=PEOPLE.body[body],H=PEOPLE.head[head],g=new THREE.Group(),m=new THREE.Group(),B={},bl=D.bones.map((n,i)=>{const b=new THREE.Bone();b.name=n;B[n]=b;return b});D.par.forEach((p,i)=>{const a=D.pos[i],c=p<0?[0,0,0]:D.pos[p];bl[i].position.set(a[0]-c[0],a[1]-c[1],a[2]-c[2]);(p<0?m:bl[p]).add(bl[i])});g.add(m);m.scale.setScalar(sc);g.updateMatrixWorld(true);const sk=new THREE.Skeleton(bl,D.pos.map(a=>new THREE.Matrix4().makeTranslation(-a[0],-a[1],-a[2])));
+ for(const n in D.parts){if(tone[n]===null)continue;const q=geo(D.parts[n]),t=n==='skin'?1:tone[n]??.12;for(const M of [SK(t,1),HK[1]]){const s=new THREE.SkinnedMesh(q,M);s.userData={part:n,line:M===HK[1]};s.frustumCulled=false;s.bindMode='detached';s.bind(sk,new THREE.Matrix4());s.bindMode='attached';m.add(s)}}
+ let tl=null;if(H.at){tl=new THREE.Group();tl.position.set(...H.at).multiplyScalar(hs);B.head.add(tl)}for(const n of ['face','hair','tail','tie']){if(!H[n])continue;const q=geo(H[n]),t=n==='face'||n==='tie'?1:tone.hair??H.tone??.07;for(const M of [SK(t,0),HK[0]]){const s=new THREE.Mesh(q,M);s.userData={part:n,line:M===HK[0],t};s.scale.setScalar(hs);s.frustumCulled=false;(n==='tail'||n==='tie'?tl:B.head).add(s)}}
+ const sh=BLOB.clone();sh.rotation.x=-PI/2;sh.position.y=.006;sh.scale.set(.85,1.1,1);g.add(sh);
+ const P={g,m,B,D,sc,tail:tl,ph:rn()*6,mv:null,sp:0,want:0,ry:0,base:{},free:{l:1,r:1},turn:0};g.visible=false;scene.add(g);FOLK.push(P);
+ const set=(n,x,y,z)=>{if(B[n]){B[n].rotation.set(x,y,z);P.base[n]=[x,y,z]}};P.set=set;
+ /* 自然垂手：肩往下放一点，肘微弯，手指松松地拢着 */for(const [s,k] of [['left',1],['right',-1]]){set(s+'Shoulder',0,0,-.10*k);set(s+'UpperArm',.05,.10*k,-1.24*k);set(s+'LowerArm',0,-.26*k,0);set(s+'Hand',0,-.06*k,-.05*k);['Index','Middle','Ring','Little'].forEach((f,i)=>{set(s+f+'Proximal',0,[.06,0,-.05,-.12][i]*-k*-1,-(.28+.06*i)*k);set(s+f+'Intermediate',0,0,-(.36+.05*i)*k);set(s+f+'Distal',0,0,-.22*k)});set(s+'ThumbProximal',.35,.35*k,-.10*k);set(s+'ThumbIntermediate',0,.20*k,0)}
+ const len=(a,b)=>new V3(...D.pos[D.bones.indexOf(a)]).distanceTo(new V3(...D.pos[D.bones.indexOf(b)]));P.L=[len('leftUpperLeg','leftLowerLeg'),len('leftLowerLeg','leftFoot')];return P}
+/* 把一只手送到指定的地方：肩、肘按两段骨头算，手指朝 f，手背朝 b */
+function reach(P,side,tgt,pole,f,b,curl){const k=side==='left'?1:-1,B=P.B,D=P.D;P.g.updateMatrixWorld(true);const inv=P.m.matrixWorld.clone().invert(),loc=o=>o.getWorldPosition(new V3()).applyMatrix4(inv),S0=loc(B[side+'UpperArm']),T0=new V3(...tgt),ix=n=>new V3(...D.pos[D.bones.indexOf(n)]),a=ix(side+'UpperArm').distanceTo(ix(side+'LowerArm')),c=ix(side+'LowerArm').distanceTo(ix(side+'Hand')),d=T0.clone().sub(S0),l=Math.min(d.length(),(a+c)*.995);d.normalize();const x=(a*a-c*c+l*l)/(2*l),h=Math.sqrt(Math.max(0,a*a-x*x)),p=new V3(...pole);p.addScaledVector(d,-p.dot(d)).normalize();const E0=S0.clone().addScaledVector(d,x).addScaledVector(p,h),W=S0.clone().addScaledVector(d,l);
+ const bas=(dir,up)=>{const X=dir.clone().normalize().multiplyScalar(k),Y=up.clone().addScaledVector(X,-up.dot(X)).normalize(),Z=new V3().crossVectors(X,Y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))},bk=new V3(...b),qH=bas(new V3(...f),bk),u=E0.clone().sub(S0),v=W.clone().sub(E0),out=new V3(k,.2,0),q1=bas(u,out),q2=bas(v,bk.clone().multiplyScalar(.4).add(out.clone().multiplyScalar(.6)));
+ const pr=B[side+'Shoulder'].getWorldQuaternion(new THREE.Quaternion()).premultiply(P.m.getWorldQuaternion(new THREE.Quaternion()).invert());B[side+'UpperArm'].quaternion.copy(pr.clone().invert().multiply(q1));B[side+'LowerArm'].quaternion.copy(q1.clone().invert().multiply(q2));B[side+'Hand'].quaternion.copy(q2.clone().invert().multiply(qH));P.free[side[0]]=0;for(const n of ['UpperArm','LowerArm','Hand']){const r=B[side+n].rotation;P.base[side+n]=[r.x,r.y,r.z]}
+ if(curl)['Index','Middle','Ring','Little'].forEach((n,i)=>{const [A,C,E]=curl[i]||curl[0];P.set(side+n+'Proximal',0,0,-A*k);P.set(side+n+'Intermediate',0,0,-C*k);P.set(side+n+'Distal',0,0,-E*k)})}
+/* 走路：大腿、膝盖、脚踝、手臂、骨盆都跟着动；站着的时候只有呼吸 */
+function gait(P,t){const B=P.B,a=.36*Math.min(1,P.sp/1.0),e=a/.36,br=sin(t*1.5+P.ph0);let low=0;for(const [s,o] of [['left',0],['right',PI]]){const f=P.ph+o,th=-a*sin(f)-.03*e,kn=.05+e*(.10+.92*Math.pow(max0(cos(f+.45)),1.6)),k=s==='left'?1:-1,L=P.L;B[s+'UpperLeg'].rotation.set(th,0,-.012*k*(1-e));B[s+'LowerLeg'].rotation.x=kn;B[s+'Foot'].rotation.x=-(th+kn)*.72+e*.34*max0(-sin(f+.9))*max0(cos(f+PI*.86));low=Math.max(low,L[0]*cos(th)+L[1]*cos(th+kn));if(P.free[s[0]]){const u=P.base[s+'UpperArm'],l=P.base[s+'LowerArm'];B[s+'UpperArm'].rotation.set(u[0]+a*1.05*sin(f)*.9,u[1],u[2]+.012*br*k);B[s+'LowerArm'].rotation.set(l[0],l[1]-k*e*(.18+.22*max0(-sin(f))),l[2])}}
+ P.m.position.y=(low-P.L[0]-P.L[1])*P.sc;B.hips.rotation.set(.02*e,-.07*e*sin(P.ph),.02*e*cos(P.ph));B.spine.rotation.set(.03*e,.05*e*sin(P.ph),-.015*e*cos(P.ph));B.chest.rotation.set(.012*br,.07*e*sin(P.ph),0);P.hd=(P.hd||0)+(P.turn-(P.hd||0))*.05;B.neck.rotation.set(.04+(P.nod||0),P.hd*.4,0);B.head.rotation.set(.02-.01*br+(P.nod||0),P.hd*.6,0)}
 
-/* ---------- 小人 ---------- */
-const MAXI=3600,quad=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),MAXI),dot=new THREE.InstancedMesh(new THREE.CircleGeometry(1,44),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),MAXI);
-for(const q of [quad,dot]){q.frustumCulled=false;q.count=0;q.visible=false;q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);q.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(MAXI*3),3);scene.add(q)}
-const TONE={k:[.086,.086,.086],g:[.55,.55,.53],l:[.8,.8,.78],w:[1,1,1]},sin=Math.sin,cos=Math.cos,abs=Math.abs;
-const cast=(()=>{let ox,oy,oz,m,z,rx=1,rz=0;
-  const put=(q,a,b,c,d,x,y,t)=>{if(q.count>=MAXI)return;const i=q.count++,A=q.instanceMatrix.array,o=i*16;A[o]=a*m*rx;A[o+1]=b;A[o+2]=a*m*rz;A[o+3]=0;A[o+4]=c*m*rx;A[o+5]=d;A[o+6]=c*m*rz;A[o+7]=0;A[o+8]=-rz;A[o+9]=0;A[o+10]=rx;A[o+11]=0;A[o+12]=ox+m*x*rx-rz*z;A[o+13]=oy+y;A[o+14]=oz+m*x*rz+rx*z;A[o+15]=1;q.instanceColor.array.set(TONE[t],i*3);z+=.0015};
-  const C=(x,y,r,t='k')=>put(dot,r,0,0,r,x,y,t);
-  const L=(x0,y0,x1,y1,w,t='k',cap=true)=>{const dx=x1-x0,dy=y1-y0,n=Math.hypot(dx,dy)||1e-4;put(quad,dx,dy,-dy/n*w,dx/n*w,(x0+x1)/2,(y0+y1)/2,t);if(cap){C(x0,y0,w/2,t);C(x1,y1,w/2,t)}};
-  const path=(P,w,t)=>{for(let i=1;i<P.length;i++)L(...P[i-1],...P[i],w,t)};
-  /* 两节肢体，按长度弯出关节 */
-  const limb=(a,b,l,w,s)=>{let dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1e-4;const k=Math.min(1,2*l/n);dx*=k;dy*=k;n*=k;const h=Math.sqrt(Math.max(0,l*l-n*n/4)),mx=a[0]+dx/2-dy/n*h*s,my=a[1]+dy/2+dx/n*h*s;L(a[0],a[1],mx,my,w);L(mx,my,a[0]+dx,a[1]+dy,w)};
-  const fig=o=>{const {hip,neck,hands,feet,ab=[1,-1],lb=[1,1],head}=o,dx=neck[0]-hip[0],dy=neck[1]-hip[1],n=Math.hypot(dx,dy)||1,sh=[neck[0]-dx/n*.06,neck[1]-dy/n*.06];limb(hip,feet[0],.405,.125,lb[0]);limb(hip,feet[1],.405,.125,lb[1]);L(...hip,...sh,.25);const h=head||[neck[0]+dx/n*.19,neck[1]+dy/n*.19];C(h[0],h[1],.118);limb(sh,hands[0],.29,.085,ab[0]);limb(sh,hands[1],.29,.085,ab[1])};
-  const stand=(x,o={})=>fig({hip:[x,.84],neck:[x,1.36],hands:[[x-.24,.82],[x+.24,.82]],feet:[[x-.1,.05],[x+.1,.05]],...o});
-  const cat=(x,y,d,t,up=0)=>{L(x-.13*d,y+.13,x+.13*d,y+.13+up,.13);C(x+.22*d,y+.22+up,.075);L(x+.18*d,y+.28+up,x+.17*d,y+.33+up,.035);L(x+.26*d,y+.28+up,x+.27*d,y+.33+up,.035);for(const q of [-.13,-.07,.08,.14])L(x+q*d,y+.1,x+q*d,y+.02,.035);path([[x-.18*d,y+.15],[x-.27*d,y+.24],[x-.25*d+sin(t*3)*.05,y+.37]],.035)};
-  const stool=x=>{L(x-.13,.42,x+.13,.42,.05);L(x-.1,.4,x-.13,.02,.035);L(x+.1,.4,x+.13,.02,.035)};
-  const sit=(x,o={})=>{stool(x);fig({hip:[x,.55],neck:[x+.06,1.06],hands:[[x+.45,.82],[x+.5,.82]],feet:[[x+.34,.05],[x+.25,.05]],ab:[1,1],...o})};
-  const A={
-    /* 看：手搭栏杆，几乎不动 */
-    look0(t){stand(0,{neck:[sin(t*.4)*.02,1.36],hands:[[-.3,1.05],[.3,1.05]],ab:[-1,1]})},
-    look1(t){stand(0,{hands:[[-.26,1.05],[.06,1.34]],ab:[-1,1],neck:[.03,1.35]})},
-    look2(t){stand(0,{hands:[[.14,1.12],[-.14,1.08]],ab:[-1,1]})},
-    look3(t){stand(0)},
-    look4(t){stand(0,{hands:[[-.12,1.52],[.12,1.52]],ab:[-1,1]});L(-.09,1.56,-.03,1.56,.07,'g');L(.03,1.56,.09,1.56,.07,'g')},
-    walk(t){const s=sin(t*6);fig({hip:[0,.84],neck:[.03,1.36],hands:[[-s*.22,.88],[s*.22,.88]],feet:[[s*.26,.05+Math.max(0,cos(t*6))*.09],[-s*.26,.05+Math.max(0,-cos(t*6))*.09]],ab:[1,1],lb:[1,1]})},
-    idle(t){stand(0,{hands:[[-.22,.84],[.24,.82]]})},
-    point(t){stand(0,{hands:[[-.24,.82],[.52,1.4]],ab:[-1,-1]})},
-    curl(t){const k=sin(t*13)*.006;fig({hip:[-.15,.17],neck:[.02+k,.6],head:[.13+k,.74],hands:[[.24,.3],[.2,.26]],feet:[[.16,.05],[.1,.05]],ab:[1,1]})}
-  };
-  return{draw(o,act,t,yaw){ox=o.x;oy=o.y||0;oz=o.z;m=o.m||1;z=0;rx=cos(yaw);rz=-sin(yaw);A[act](calm?1:t+(o.ph||0))}}
-})();
-quad.visible=dot.visible=true;
-const lord={x:-2.1,z:6,on:true,act:'idle',m:-1},mate={x:-4.7,z:3.3,on:false,act:'idle',m:-1,ph:2};
+BLOB.material.uniforms=UP2;BLOB.material.fragmentShader='uniform vec3 paper,ink;void main(){gl_FragColor=vec4(mix(ink,paper,.84),1.);}';
+return{person,reach,FOLK,VSK,geo,HK}})();
+/* 衣服上的花样：按没摆姿势时的位置画 */
+const clo={},CLOTH=(t,pat='',near=0)=>{const k=t+pat+near;if(clo[k])return clo[k];const m=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:UP2,extensions:{derivatives:true},vertexShader:PEO.VSK(0).replace('varying vec3 w,n;','varying vec3 w,n,b;').replace('vec3 objectNormal','b=position;vec3 objectNormal'),fragmentShader:LITP+`varying vec3 w,n,b;float pat(vec3 b){float v=${(+t).toFixed(3)},ax=abs(b.x);${pat}return v;}void main(){${NEARF(near)}vec3 p=dFdx(b),q=dFdy(b);float v=(pat(b+p*.375+q*.125)+pat(b-p*.125+q*.375)+pat(b-p*.375-q*.125)+pat(b+p*.125-q*.375)+pat(b))/5.;gl_FragColor=vec4(mix(ink,paper,v*lit(normalize(n))),1.);}`});m.skinning=true;return clo[k]=m};
+/* 牙印：两道弧，绕着小臂三处；直接画在皮肤上，不会浮起来也不会陷进去 */
+const BITTEN=(sd,F,v,n=3,at=1.5708)=>`if(b.x*${sd}.>.40&&b.x*${sd}.<.60){float R=${F?'.036':'.056'};float g=atan(b.y-${F?'1.536':'1.394'},b.z-.012),w=6.2832/${n}.;float k=(mod(g-${at}+w*.5,w)-w*.5)*R;vec2 q=vec2(b.x*${sd}.-.487,k)/vec2(.040,${F?'.031':'.042'});float r=length(q),a=atan(q.y,q.x);if(abs(sin(a))>.30&&length(vec2((mod(a,.42)-.21)/.165,(r-1.)/.21))<1.)v=${v.toFixed(2)};${v<.1?`if(abs(k-.012)<.0035&&b.x*${sd}.>.50&&b.x*${sd}.<.555)v=.0;if(abs(k+.014)<.003&&b.x*${sd}.>.51&&b.x*${sd}.<.54)v=0.;`:''}}`;
+const wear=(P,part,mat)=>P.g.traverse(m=>{if(m.isSkinnedMesh&&!m.userData.line&&m.userData.part===part)m.material=mat});
+/* 裙摆、大衣下摆：跟着胯和两条腿一起动 */
+function skirt(P,o){const n=44,m=14,p=[],id=[],sw=[],f=[],hy=P.D.pos[0][1],ky=P.D.pos[P.D.bones.indexOf('leftLowerLeg')][1],J=['hips','leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg'].map(b=>P.D.bones.indexOf(b)),op=o.open||0;for(let j=0;j<=m;j++){const u=j/m,y=mix(o.y0,o.y1,u),e=Math.pow(u,.8);for(let i=0;i<=n;i++){const a=op?mix(op*(1+u*1.2),2*PI-op*(1+u*1.2),i/n):i/n*2*PI,w=1+(o.fold??.05)*u*cos(a*9),x=sin(a)*mix(o.x0,o.x1,e)*w,z=(o.zc||.008)+cos(a)*mix(o.z0,o.z1,e)*w;p.push(x,y,z);const g=sst(hy-.02,hy-.36,y)*.88,L=sst(-.09,.09,x),k=sst(ky+.06,ky-.3,y)*.55;const W=[1-g,g*L*(1-k),g*(1-L)*(1-k),g*L*k+1e-6,0];/* 四根骨头：小的那条小腿省掉 */const r=g*(1-L)*k;if(r>W[3]){id.push(J[0],J[1],J[2],J[4]);sw.push(W[0],W[1]+W[3],W[2],r)}else{id.push(J[0],J[1],J[2],J[3]);sw.push(W[0],W[1],W[2]+r,W[3])}if(j<m&&i<n){const q=j*(n+1)+i;f.push(q,q+n+1,q+1,q+1,q+n+1,q+n+2)}}}
+ const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(id,4));G.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));G.setIndex(f);G.computeVertexNormals();if(!op){const N=G.attributes.normal;for(let j=0;j<=m;j++){const a=j*(n+1),b=a+n,x=N.getX(a)+N.getX(b),y=N.getY(a)+N.getY(b),z=N.getZ(a)+N.getZ(b),l=hypot(x,y,z);for(const q of [a,b])N.setXYZ(q,x/l,y/l,z/l)}}
+ let sk;P.g.traverse(q=>{if(q.isSkinnedMesh)sk=q.skeleton});for(const M of [CLOTH(o.t,o.pat||''),PEO.HK[1]]){const q=new THREE.SkinnedMesh(G,M);q.userData={part:'skirt',line:M===PEO.HK[1]};q.frustumCulled=false;q.bindMode='detached';q.bind(sk,new THREE.Matrix4());q.bindMode='attached';P.m.add(q)}}
+/* 裙子盖住的那截裤子不画，迈大步也不会戳出来 */
+const HEM=(()=>{const m=PEO.HK[1].clone();m.uniforms=UP2;m.skinning=true;m.vertexShader=m.vertexShader.replace('varying vec3 w,n;','varying vec3 w,n,b;').replace('vec3 objectNormal','b=position;vec3 objectNormal');m.fragmentShader='uniform vec3 paper,ink;varying vec3 w,n,b;void main(){if(b.y>.33)discard;gl_FragColor=vec4(ink,1.);}';return m})();
+const yq=a=>new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),a);
+const ARMB=['Shoulder','UpperArm','LowerArm','Hand'],FING=['Index','Middle','Ring','Little'].flatMap(f=>['Proximal','Intermediate','Distal'].map(q=>f+q)).concat('ThumbProximal','ThumbIntermediate'),snapQ=(P,sd,fg=1)=>{const o={};for(const b of fg?[...ARMB,...FING]:ARMB)o[sd+b]=P.B[sd+b].quaternion.clone();return o},wearQ=(P,o,k=1)=>{for(const b in o)k>=1?P.B[b].quaternion.copy(o[b]):P.B[b].quaternion.slerp(o[b],k)};
+/* 先把手伸到某处量好姿势，存起来，用的时候慢慢过去 */
+const learn=(P,name,sd,...a)=>{const r=snapQ(P,sd);PEO.reach(P,sd,...a);(P.pose_[name]=P.pose_[name]||{})[sd]=snapQ(P,sd);wearQ(P,r)};
+/* 站着说话时会做的动作：抱胸、叉腰、托腮、两手交握、背手、比划、喝一口 */
+function gestures(P,o){const D=P.D.pos,sh=D[6][1],hy=D[4][1],hp=D[0][1]-(o.b==='F'?.09:0),F=o.b==='F',z0=F?.165:.185,L=(n,x,y,z,pole,f,b,c)=>learn(P,n,'left',[x,y,z],pole,f,b,[c]),R=(n,x,y,z,pole,f,b,c)=>learn(P,n,'right',[-x,y,z],[-pole[0],pole[1],pole[2]],[-f[0],f[1],f[2]],[-b[0],b[1],b[2]],[c]);
+ L('cross',-.075,sh-.255,z0+.03,[1,-.7,.15],[-.97,.12,-.18],[.05,.35,.95],[.25,.3,.2]);R('cross',-.05,sh-.205,z0+.075,[1,-.7,.15],[-.95,.05,-.30],[.1,.3,.95],[.3,.4,.2]);
+ for(const [f,x] of [[L,.215],[R,.215]])f('hip',x,hp+.075,.02,[1,.0,-.55],[-.55,-.45,.70],[.75,-.1,.65],[.5,.6,.3]);
+ R('chin',.035,hy-.135,z0-.02,[.8,-1,.2],[-.15,.92,-.32],[.35,.35,.87],[.8,1.0,.5]);L('chin',-.02,sh-.27,z0+.02,[1,-.8,.1],[-.96,.10,.05],[.0,.35,.95],[.3,.4,.2]);
+ L('clasp',.055,hp-.005,z0+.0,[1,-.2,-.35],[-.75,-.62,.05],[.35,-.15,.92],[.3,.4,.2]);R('clasp',.035,hp+.03,z0+.045,[1,-.2,-.35],[-.75,-.62,.05],[.35,-.15,.92],[.35,.45,.2]);
+ L('back',.06,hp+.03,-.175,[1,.1,-.6],[-.9,-.40,-.05],[-.1,.1,-1],[.3,.4,.2]);R('back',.05,hp+.06,-.205,[1,.1,-.6],[-.9,-.40,-.05],[-.1,.1,-1],[.3,.4,.2]);
+ for(const f of [L,R]){f('talkA',.20,sh-.28,.27,[.6,-1,-.35],[-.12,.30,.95],[.55,-.72,.35],[.18,.25,.15]);f('talkB',.27,sh-.17,.25,[.7,-1,-.3],[.15,.62,.77],[.70,-.30,.62],[.12,.18,.1]);f('low',.18,hp+.13,.23,[.8,-.7,-.5],[-.25,-.05,.97],[.75,-.55,.3],[.3,.35,.2])}
+ if(o.glass){const f=new V3(-.62,.35,.60).normalize(),b=new V3(.75,.45,.5);b.addScaledVector(f,-b.dot(f)).normalize();L('sip',.115,hy-.115,z0+.06,[.8,-1,.1],f.toArray(),b.toArray(),[.75,1.0,.5])}
+ P.idle=true;P.st=.85+rn()*.3;P.wide=F?.055:.028;P.like=F?['cross','hip','back','chin']:['clasp','cross','hip','chin'];P.like.push('rest');P.fav=rn()*4|0}
+function idleMove(P,dt,t,i){const I=P.id||(P.id={n:0,wn:0,ln:0,g:{},sw:0,to:rn()<.5?1:-1,am:1,nd:0}),ci=CROWD.indexOf(P),him=false,sp=!!P.say,r=Math.random,gl=P.glass&&P.glass.visible;
+ if(t>I.n||sp!==I.sp){const was=I.sp;I.sp=sp;const g={};if(sp){const q=r();if(q<.40)g.right='talk';else if(q<.58&&!gl)g.left='talk';else if(q<.80&&!gl)g.left=g.right='talk';else g.right='low';if(!gl&&g.right&&!g.left&&r()<.4)g.left='hip'}else if(!him){const q=P.like[r()<.5?P.fav:r()*P.like.length|0];if(gl){g.left=r()<.38?'sip':'glass';g.right=r()<.4?'hip':r()<.3?'low':'rest'}else if(q==='hip')g[r()<.5?'left':'right']='hip';else g.left=g.right=q}
+  if(gl&&!g.left)g.left='glass';if(gl&&g.left==='glass')g.right=g.right||'rest';I.g=g;I.n=t+(g.left==='sip'?1.7:sp?1.6+r()*2.2:3.5+r()*5);I.f=1.7+r()*1.6;I.p=r()*6}
+ if(t>I.wn){I.to=-Math.sign(I.to)*(.55+r()*.45);I.wn=t+3+r()*6}if(him&&!sp)I.to=0;else if(him&&!I.to)I.to=.5;I.sw+=(I.to-I.sw)*(1-Math.exp(-dt*1.6));
+ if(t>I.ln){I.lk=r()<.62?(r()-.5)*.16:(r()-.5)*1.1;I.ln=t+(abs(I.lk)>.3?.9+r()*1.2:1.8+r()*3.5);I.nk=!sp&&r()<.5?t:0}
+ if(him){I.lk*=sp?.4:0;I.nk=0}I.nod=I.nk&&t-I.nk<1.0?.11*sin((t-I.nk)*2*PI*1.6)*(1-(t-I.nk)):sp?.045*sin(t*I.f*2.1+I.p):0;return I}
+/* o: 身体 b、头 h、上衣 top、裤 low、鞋、发 hair（0 黑 1 白）、花样 pat、裙 skirt、挽袖 cut、高矮 s */
+function someone(o){const P=PEO.person(o.b,o.h,{top:o.top,low:o.low,shoe:o.shoe??.1,neck:o.neck===undefined?.15:o.neck,hair:o.hair},.9,(o.b==='F'?.955:1.0)*(o.s||1)),B=P.B;scene.remove(P.g);world.add(P.g);P.o=o;P.body=B.spine;P.head=B.head;P.pose_={};P.arms=[B.rightUpperArm,B.leftUpperArm];P.arms[0].fa=B.rightLowerArm;P.arms[1].fa=B.leftLowerArm;P.legs=[];P.ph0=rn()*6;P.nk=[0,0];
+ const F=o.b==='F',cut=o.cut&&!F?`if(b.x*${o.cut}.>.37)v=b.x*${o.cut}.<.392?v*.72:1.;`:'';wear(P,'top',CLOTH(o.top,(o.pat||'')+cut));if(o.lowpat)wear(P,'low',CLOTH(o.low,o.lowpat));if(o.skirt&&!o.skirt.open){wear(P,'low',CLOTH(o.low,'if(b.y>.33)discard;'));P.g.traverse(m=>{if(m.isSkinnedMesh&&m.userData.line&&m.userData.part==='low')m.material=HEM})}if(o.skirt)skirt(P,{...(F?{y0:1.17,x0:.158,z0:.118,zc:.014}:{y0:1.03,x0:.184,z0:.142,zc:.004}),t:o.top,...o.skirt});
+ for(const sd of ['left','right'])P.pose_.rest={...P.pose_.rest,[sd]:snapQ(P,sd)};const hy=P.D.pos[4][1],sh=P.D.pos[6][1];
+ learn(P,'scare','left',[.135,hy+.09,.05],[1,-.1,.1],[-.25,.95,-.1],[1,.2,.1],[[.25,.3,.2]]);learn(P,'scare','right',[-.135,hy+.09,.05],[-1,-.1,.1],[.25,.95,-.1],[-1,.2,.1],[[.25,.3,.2]]);
+ if(o.glass){const T=[.19,sh-.27,.30],f=new V3(-.55,.12,.82).normalize(),b=new V3(.8,.25,.55);b.addScaledVector(f,-b.dot(f)).normalize();const r=snapQ(P,'left');PEO.reach(P,'left',T,[.5,-1,-.35],f.toArray(),b.toArray(),[[.75,1.0,.5]]);P.pose_.glass={left:snapQ(P,'left')};P.g.updateMatrixWorld(true);const z=new THREE.Group();P.m.add(z);z.position.set(...T).addScaledVector(f,.095).addScaledVector(b,-.038);z.position.y-=.085;model('goblet','P',z,0,0,0,0,{s:.74});P.g.updateMatrixWorld(true);B.leftHand.attach(z);P.glass=z;z.visible=false;wearQ(P,r)}
+ if(o.cut){const base=F?CLOTH(1):CLOTH(o.top,(o.pat||'')+cut),bit=F?CLOTH(1,BITTEN(o.cut,1,.0)):CLOTH(o.top,(o.pat||'')+cut+BITTEN(o.cut,0,.0));let on=false;P.mark={get visible(){return on},set visible(v){on=v;wear(P,F?'skin':'top',v?bit:base)}}}
+ gestures(P,o);P.g.visible=false;return P}
+const TIEOFF=null,
+ VEST='if(b.y<1.40+ax*.9&&ax<.20&&b.y>1.0){v=.14;if(b.z>0.&&b.y>1.475-ax*2.2&&0.>1.)v=1.;}if(b.z>0.&&ax<.0035&&b.y<1.40)v=.6;',
+ LAPEL='if(b.z>0.){float e=(b.y-1.10)*.34;if(b.y>1.10&&ax<e&&b.y<1.47)v=ax<.004?.35:.97;else if(b.y>1.10&&ax<e+.012&&b.y<1.44)v=.0;else if(b.y<=1.10&&ax<.004)v=min(1.,v+.35);}if(b.y>1.47)v=.97;',
+ STRIPE='if(b.y>.98&&mod(b.y,.052)<.02&&ax<.36)v=.12;if(ax>=.36&&mod(ax,.052)<.02)v=.12;',BTN='if(b.z>0.&&ax<.003)v*=.5;if(b.z>0.){vec2 d=vec2(ax,mod(b.y,.075)-.037);if(length(d)<.0075&&b.y>.98&&b.y<1.42)v*=.4;}',DOTS='{vec2 d=mod(vec2(b.x+step(.03,mod(b.y,.06))*.022,b.y),vec2(.044,.03))-vec2(.022,.015);if(length(d)<.0045)v=max(0.,v-.75);}';
+
+const ea1=new THREE.Euler(),qa1=new THREE.Quaternion(),turnTo=(P,x,z)=>P.want=Math.atan2(x-P.g.position.x,z-P.g.position.z),place=(P,x,z,r=0,y=0)=>{P.g.position.set(x,y,z);P.g.rotation.set(0,r,0);P.want=r;P.mv=null;P.gy=y;P.vv=0;P.g.visible=true};
+/* 沿着给定的点走过去；腿按实际走出去的距离迈 */
+const send=(P,pts,v=1.25)=>{const m={q:pts,i:0,v};P.mv=m;return until(()=>P.mv!==m||m.i>=m.q.length).then(()=>{if(P.mv===m)P.mv=null})};
+/* 手去够某个地方：先慢慢伸过去，松开时再慢慢收回来 */
+function hands(P,dt){for(const s of ['left','right']){const H=P.hn&&P.hn[s];if(!H)continue;H.k=clamp((H.k||0)+(H.on?dt:-dt)/(H.sec||.5),0,1);if(H.k<=0){if(!H.on)P.hn[s]=null;continue}const a=snapQ(P,s);P.g.updateMatrixWorld(true);const T=H.at();PEO.reach(P,s,P.m.worldToLocal(new V3(...T)).toArray(),H.pole,H.f,H.b,H.curl);const b=snapQ(P,s);wearQ(P,a);wearQ(P,b,ease(H.k))}}
+function animate(P,dt,t,i){if(!P.g.visible)return;const g=P.g,p=g.position,B=P.B;let run=0;
+ if(P.mv&&P.mv.i<P.mv.q.length){const m=P.mv,[x,z]=m.q[m.i],dx=x-p.x,dz=z-p.z,d=hypot(dx,dz),last=m.i===m.q.length-1,need=Math.atan2(dx,dz),off=abs(wrap(need-g.rotation.y));P.want=need;const go=d<.3?1:clamp(1.35-off*.75,0,1),v=m.v*go*(last?sst(-.1,.45,d)*.75+.25:1);P.vv=(P.vv||0)+(v-(P.vv||0))*(1-Math.exp(-dt*7));const s=Math.min(d,P.vv*dt);if(d>1e-4){/* 朝着脸对的方向走，拐弯是弧线 */const h=g.rotation.y,w=d<.5?1:.35,L0=P.big?hypot(S.x-p.x,S.z-p.z):9;let ux=mix(sin(h),dx/d,w),uz=mix(cos(h),dz/d,w);if(L0<1.35){/* 从我旁边绕过去，不会从身上穿过 */const ex=S.x-p.x,ez=S.z-p.z,f=(ex*dx+ez*dz)/d,q=(ex*dz-ez*dx)/d;if(f>-.25&&abs(q)<.75){const g=(q>0?-1:1)*(1.35-L0)*2.6;ux+=dz/d*g;uz-=dx/d*g}}const l=hypot(ux,uz)||1;p.x+=ux/l*s;p.z+=uz/l*s}run=P.vv;if(hypot(x-p.x,z-p.z)<(last?.025:.22))m.i++}else P.vv=(P.vv||0)*Math.exp(-dt*10);
+ if(run>.05)P.ph=(P.ph||i)+dt*(3.2*Math.min(1,run/.9)+run*2.3);else run=0;
+ if(P.want!=null){const d=wrap(P.want-g.rotation.y);g.rotation.y+=clamp(d*(1-Math.exp(-dt*(run?6:4))),-dt*3.4,dt*3.4);if(!run&&(abs(d)>.12||P.side)){run=.35;P.ph=(P.ph||i)+dt*4.6}}
+ const k=1-Math.exp(-dt*12),L=P.L;P.am=(P.am||0)+((run?Math.min(.82,.20+run*.145):0)-(P.am||0))*(1-Math.exp(-dt*8));const A=P.am,e=Math.min(1,A/.36),f0=P.ph||0,br=calm?0:sin(t*1.4+i*1.7),IM=P.idle&&!P.mv&&!P.watch?idleMove(P,dt,t,i):null;let low=0;
+ if(P.watch){const W=P.watch;if(t>W.n){W.g=W.set[Math.random()*W.set.length|0];W.n=t+5+Math.random()*8;W.to=(Math.random()<.5?-1:1)*(.4+Math.random()*.5)}W.sw+=(W.to-W.sw)*(1-Math.exp(-dt*1.4))}
+ const sw=P.watch&&!P.mv?P.watch.sw:IM?IM.sw:0;P.wx=(P.wx||0)+(sw*(1-e)-(P.wx||0))*k;const st=P.leg=P.leg||[0,0,0,0,0,0,0,0],lean=P.ln=(P.ln||0)+((P.watch&&!P.mv&&P.watch.g.lean||0)-(P.ln||0))*(1-Math.exp(-dt*3));
+ for(const [j,o] of [[0,0],[1,PI]]){const f=f0+o,s=sin(f),c=cos(f),th=-A*s-.03*e,kn=.05+e*(.10+.92*Math.pow(max0(cos(f+.45)),1.6)),fr=clamp((j?1:-1)*sw*(1-e),0,1),q=j?-1:1,w=1-Math.exp(-dt*26),O=j*4,V=[th-.13*fr,kn+.27*fr,-(th+kn)*.72-.13*fr,(P.wide||.028)*(1-e)-q*sw*(1-e)*.08];for(let n=0;n<4;n++)st[O+n]+=(V[n]-st[O+n])*w;const S_=j?'right':'left';B[S_+'UpperLeg'].rotation.set(st[O]-lean*.7,0,st[O+3]*(j?-1:1));B[S_+'LowerLeg'].rotation.x=st[O+1];B[S_+'Foot'].rotation.x=st[O+2];low=Math.max(low,L[0]*cos(st[O])+L[1]*cos(st[O]+st[O+1]))}
+ P.m.position.y=(P.yy=(P.yy||0)+((low-L[0]-L[1])*P.sc-(P.yy||0))*k);P.m.position.x=P.wx*.032;const tk=IM&&IM.sp?sin(t*1.3+i):0;P.tk=(P.tk||0)+(tk-(P.tk||0))*(1-Math.exp(-dt*4));const tl=.03*e;B.hips.rotation.set(tl*.7+lean*.7,-.07*e*sin(f0)+P.wx*.05,.02*e*cos(f0)+P.wx*.045);B.spine.rotation.set(tl*.4+lean*.4+.02*P.tk,.05*e*sin(f0)-P.wx*.04+.05*P.tk,-P.wx*.055);B.chest.rotation.set(.018*br+.015*P.tk,.07*e*sin(f0)+.05*P.tk,-P.wx*.02);
+ for(const [s,j,o] of [['left',1,0],['right',0,PI]]){const kk=j?1:-1,G=P.watch&&!P.mv?P.watch.g:IM?IM.g:{},nm=G[s]&&G[s]!=='rest'?G[s]:'';let q=nm&&P.pose_[nm]&&P.pose_[nm][s];if(nm==='talk'){const u=.5+.5*sin(t*IM.f*1.9+IM.p+kk*.5)*(.6+.4*sin(t*.9+IM.p)),a=P.pose_.talkA[s],b=P.pose_.talkB[s];q=P['tq'+s]=P['tq'+s]||{};for(const n in a)q[n]=(q[n]||new THREE.Quaternion()).copy(a[n]).slerp(b[n],u)}
+  if(q)wearQ(P,q,1-Math.exp(-dt*4));else{const R=P.pose_.rest[s];for(const n in R)if(!/UpperArm|LowerArm/.test(n))B[n].quaternion.slerp(R[n],k);const w=A*(P.st||1)*sin(f0+o);qa1.setFromEuler(ea1.set(.05+w,.10*kk,-1.24*kk+.012*br*kk));B[s+'UpperArm'].quaternion.slerp(qa1,1-Math.exp(-dt*6));qa1.setFromEuler(ea1.set(0,-kk*(.26+e*(.16+.2*max0(-sin(f0+o)))),0));B[s+'LowerArm'].quaternion.slerp(qa1,1-Math.exp(-dt*6))}}
+ p.y=P.gy||0;P.nk[0]+=((P.turn||0)+(calm?0:.05*sin(t*.55+i*2.1))+(IM?IM.lk||0:0)-P.nk[0])*(1-Math.exp(-dt*3.6));P.nk[1]+=((P.nod||0)+(IM?IM.nod:0)-P.nk[1])*(1-Math.exp(-dt*(IM?9:4)));B.neck.rotation.set(.04+P.nk[1]*.4-lean*.5,P.nk[0]*.4,0);B.head.rotation.set(.02+P.nk[1]*.6-lean*.45,P.nk[0]*.6,0);if(P.hn)hands(P,dt)}
+/* 房东和他的同伴 */
+const lord=someone({b:'C',h:'D',top:.30,low:.10,shoe:.05,hair:.34,s:1.06,pat:LAPEL,skirt:{y1:.52,x1:.225,z1:.185,open:.10,fold:.03}}),mate=someone({b:'C',h:'B',top:.78,low:.22,shoe:.12,hair:.1,s:1.0,pat:STRIPE});
+lord.big=mate.big=1;const key=new THREE.Group();{const k=RK.kit(key,'H');k.lathe([0,0,-.012],[[.020,-.004],[.026,0],[.020,.004]],.35,14,2);k.bar([.024,0,-.012],[.085,0,-.012],.0045,.6);k.box(.066,.074,-.018,0,-.015,-.009,.6,2);k.box(.078,.084,-.014,0,-.015,-.009,.6,2);k.done();key.rotation.set(0,-PI/2,0)}
+/* 阳台上的人：扶着栏杆、托着腮、抱着胳膊；都看着我 */
+const OUT=[{b:'C',h:'D',top:.90,low:.3,pat:BTN},{b:'F',h:'S',top:.96,low:.25,hair:.08},{b:'C',h:'B',top:.35,low:.12},{b:'F',h:'Q',top:.30,low:.7,hair:.05,pat:DOTS},{b:'C',h:'F',top:.75,low:.15,pat:STRIPE},{b:'F',h:'A',top:.88,low:.12,hair:.3,pat:STRIPE},{b:'C',h:'D',top:.97,low:.4,hair:.6},{b:'F',h:'P',top:.6,low:.94,hair:.45,skirt:{y1:.42,x1:.27,z1:.24}},{b:'C',h:'C',top:.12,low:.3},{b:'F',h:'S',top:.95,low:.5,hair:.65,skirt:{y1:.52,x1:.25,z1:.22}}];
+const railing=P=>{const y=1.045/P.sc,z=.325/P.sc,F=P.o.b==='F';for(const [s,k] of [['left',1],['right',-1]]){learn(P,'rail',s,[.21*k,y+.035,z-.01],[k,-.5,-.6],[-.25*k,-.18,.95],[.12*k,.98,.15],[[.35,.7,.4]]);learn(P,'wide',s,[.33*k,y+.035,z-.01],[k,-.3,-.7],[.05*k,-.18,.98],[.05*k,.98,.15],[[.35,.7,.4]])}};
+const WAYS=[{left:'rail',right:'rail',lean:.16},{left:'wide',right:'wide',lean:.05},{left:'cross',right:'cross',lean:0},{left:'rail',right:'hip',lean:.08},{left:'hip',right:'rail',lean:.08},{left:'chin',right:'chin',lean:0},{left:'back',right:'back',lean:.04},{left:'rail',right:'rest',lean:.1}];
+const FW=[[0,1],[1,0],[-1,0],[0,-1]];
+folk.forEach((f,i)=>{const P=f.P=someone({...OUT[(i*7+(i===1?0:i>>2))%10],...(i===1?OUT[1]:i===15?OUT[0]:i===14?OUT[5]:{}),s:.97+.05*rn()});railing(P);const [u,v]=FW[f.side];f.in=[f.x-u*1.3,f.z-v*1.3];f.st=[f.x+u*.13,f.z+v*.13];f.ry=Math.atan2(u,v);const a=i%8,b=(i*3+1)%8,c=(i*5+2)%8;P.watch={n:0,sw:0,to:.5,g:WAYS[a],set:[WAYS[a],WAYS[b],WAYS[c],WAYS[0]]}});
+const watcher=(f,dt)=>{const P=f.P,p=P.g.position,on=f.on;if(on!==f.was){f.was=on;if(on){place(P,f.in[0],f.in[1],f.ry,f.y);send(P,[f.st],.95).catch(()=>{});P.back=0}else{P.want=f.ry+PI;P.turn=0;P.back=S.t+.55}}if(P.back&&S.t>P.back&&!P.mv){P.back=0;send(P,[f.in],1.9).then(()=>{if(!f.on)P.g.visible=false}).catch(()=>{})}
+ const at=on&&hypot(p.x-f.st[0],p.z-f.st[1])<.35;if(at&&!P.mv){const a=wrap(Math.atan2(S.x-p.x,S.z-p.z)-f.ry);P.want=f.ry+clamp(a*.4,-.45,.45);P.turn=clamp(wrap(f.ry+a-P.g.rotation.y),-1.1,1.1);P.nod=clamp(Math.atan2(p.y+1.5-(S.sit?0.8:1.5),hypot(S.x-p.x,S.z-p.z)),-.3,.42)}else if(on)P.turn=P.nod=0;return at};
+/* 俯瞰时，每个阳台上都有人：同样的人，定住的样子 */
+const bakeAll=P=>{P.g.updateMatrixWorld(true);const pos=[],nor=[],tn=[],id=[],v=new V3(),n=new V3(),q=new THREE.Matrix4(),nm=new THREE.Matrix3(),inv=P.g.matrixWorld.clone().invert();P.g.traverse(m=>{if(!m.isMesh||!m.userData.part||m.userData.line)return;const g=m.geometry,a=g.attributes.position,b=g.attributes.normal,o=pos.length/3,part=m.userData.part,t=part==='skin'||part==='face'||part==='tie'?1:m.userData.t??(P.o[part==='skirt'?'top':part]??.12);if(m.isSkinnedMesh){m.skeleton.update();const wn=g.attributes.skinWeight.array.constructor===Float32Array?1:255,J=g.attributes.skinIndex,W=g.attributes.skinWeight,BM=m.skeleton.boneMatrices;for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i);m.boneTransform(i,v);if(wn>1)v.divideScalar(wn);v.applyMatrix4(m.matrixWorld).applyMatrix4(inv);let bw=-1,bj=0;for(const c of ['getX','getY','getZ','getW'])if(W[c](i)>bw){bw=W[c](i);bj=J[c](i)}q.fromArray(BM,bj*16);n.fromBufferAttribute(b,i).transformDirection(q).transformDirection(inv);pos.push(v.x,v.y,v.z);nor.push(n.x,n.y,n.z);tn.push(1-t)}}else{q.multiplyMatrices(inv,m.matrixWorld);for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(q);n.fromBufferAttribute(b,i).transformDirection(q);pos.push(v.x,v.y,v.z);nor.push(n.x,n.y,n.z);tn.push(1-t)}}for(let i=0;i<g.index.count;i++)id.push(g.index.getX(i)+o)});const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));G.setAttribute('tn',new THREE.Float32BufferAttribute(tn,1));G.setIndex(id);return G};
+const crowd=new THREE.Group();scene.add(crowd);crowd.visible=false;let fake=[];const gather=()=>{if(fake.length)return;/* 俯瞰前才烘，平时不占地方 */for(let i=0;i<8;i++){const P=folk[i+8].P,keep=[P.g.position.clone(),P.g.rotation.y,P.g.visible,P.watch.g];P.g.position.set(0,0,0);P.g.rotation.y=0;P.g.visible=true;P.mv=null;P.want=0;P.watch.g=WAYS[i];P.watch.n=1e9;P.turn=[-.4,.3,0,.5,-.2,.1,-.5,.35][i];P.nod=.12;P.gy=0;for(let j=0;j<40;j++)animate(P,.05,j*.05,i);fake.push(bakeAll(P));P.g.position.copy(keep[0]);P.g.rotation.y=keep[1];P.g.visible=keep[2];P.watch.g=keep[3];P.watch.n=0;P.gy=keep[0].y}
+ for(const f of folk)for(let l=0;l<LV;l++){const y=.15+l*3;if(abs(y-f.y)<.1||(f.ph*10+l*7)%10>=6.4)continue;const G=fake[(f.k*3+l*5+f.side)%8],g=new THREE.Group(),[u,v]=FW[f.side],o=((l*3+f.k)%3-1)*.4;g.add(new THREE.Mesh(G,RK.ZM('H','f')),new THREE.Mesh(G,RK.ZM('H','h')));g.position.set(f.x+u*.13+v*o,y,f.z+v*.13+u*o);g.rotation.y=f.ry;crowd.add(g)}};
+/* 我：平时看不见自己；抱着东西的时候，看得见两只手 */
+const MO={b:'F',h:'C',top:.55,low:.25,hair:.08,neck:null},me=someone(MO);me.B.head.visible=false;me.g.children[1].visible=false;{const NB='if(ax<.20)discard;',sk=CLOTH(1,NB,.34),tp=CLOTH(MO.top,NB,.34);wear(me,'skin',sk);wear(me,'top',tp);me.g.traverse(m=>{if(m.isSkinnedMesh&&m.userData.line){const q=m.material.clone();q.uniforms=UP2;q.skinning=true;q.vertexShader=q.vertexShader.replace('varying vec3 w,n;','varying vec3 w,n,b;').replace('vec3 objectNormal','b=position;vec3 objectNormal');q.fragmentShader='uniform vec3 paper,ink;varying vec3 w,n,b;void main(){if(distance(w,cameraPosition)<.34||abs(b.x)<.20)discard;gl_FragColor=vec4(ink,1.);}';m.material=q}if(m.userData.part==='low'||m.userData.part==='shoe')m.visible=false})}
+const HOLD=new THREE.Group();me.g.add(HOLD);HOLD.position.set(0,1.0,.46);
+const grab=w=>{for(const [s,k] of [['left',1],['right',-1]]){me.g.updateMatrixWorld(true);const T=me.m.worldToLocal(HOLD.localToWorld(new V3(k*(w+.012),.035,-.05)));PEO.reach(me,s,T.toArray(),[k*.8,-1,-.2],[-.18*k,.02,.98],[.93*k,-.36,.05],[[.35,.45,.25]])}};
+/* 蜷在角落里的我 */
+const curl=someone(MO);{const P=curl,B=P.B;P.g.visible=false;P.g.position.set(1.55,0,1.62);P.g.rotation.y=PI/2;P.m.position.y=-(P.D.pos[0][1]-.13)*P.sc;for(const [s,k] of [['left',1],['right',-1]]){B[s+'UpperLeg'].rotation.set(-2.30,0,.04*k);B[s+'LowerLeg'].rotation.x=2.42;B[s+'Foot'].rotation.x=.05}B.hips.rotation.x=.12;B.spine.rotation.x=.34;B.chest.rotation.x=.34;B.neck.rotation.x=.45;B.head.rotation.x=.35;P.g.updateMatrixWorld(true);const kn=P.m.worldToLocal(B.leftLowerLeg.getWorldPosition(new V3()));for(const [s,k] of [['left',1],['right',-1]])PEO.reach(P,s,[.03*k+.02,kn.y-.20+.05*k,kn.z+.115+.02*k],[k,-.1,.0],[-.96*k,-.2,.15],[.05*k,.1,1],[[.4,.5,.3]])}
 /* 目光：从每双眼睛到你 */
-const rays=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:ONE}));rays.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(folk.length*6),3));rays.frustumCulled=false;scene.add(rays);
-/* 俯瞰时阳台上还有更多人 */
-const crowd=[];for(const f of folk)for(let l=0;l<LV;l++){const y=.15+l*3;if(Math.abs(y-f.y)>.1&&(f.ph*10+l*7)%10<6.4)crowd.push({x:f.x+(f.side%3===0?((l*3+f.k)%3-1)*.45:0),z:f.z+(f.side%3?((l*3+f.k)%3-1)*.45:0),y,k:(f.k+l)%5,ph:f.ph+l})}
-
-const boards=document.createElement('canvas');boards.width=1120;boards.height=800;{const g=boards.getContext('2d');g.setTransform(80,0,0,80,560,400);g.strokeStyle='rgba(22,22,22,.17)';g.lineWidth=.014;g.beginPath();
-for(const [x0,x1,z0,z1] of [[-7,1,-5,5],[1,7,-5,.6]])for(let z=z0,i=0;z<z1;z+=.25,i++){g.moveTo(x0,z);g.lineTo(x1,z);for(let x=x0+((i*7)%5)*.44;x<x1;x+=2.2){g.moveTo(x,z);g.lineTo(x,Math.min(z+.25,z1))}}
-for(let x=1;x<7;x+=.5){g.moveTo(x,.6);g.lineTo(x,5)}for(let z=.6;z<5;z+=.5){g.moveTo(1,z);g.lineTo(7,z)}g.stroke()}
-let stale=true;
-const paintFloor=()=>{fg.setTransform(1,0,0,1,0,0);fg.globalAlpha=1;fg.fillStyle='#e9e9e5';fg.fillRect(0,0,1120,800);fg.setTransform(80,0,0,80,560,400);fg.fillStyle=ONE;for(const f of folk){if(f.a<.01)continue;fg.globalAlpha=.6*f.a*S.glow;fg.beginPath();f.poly.forEach(([x,z],i)=>i?fg.lineTo(x,z):fg.moveTo(x,z));fg.closePath();fg.fill()}fg.globalAlpha=1;fg.drawImage(boards,-X,-Z,X*2,Z*2);floorT.needsUpdate=true};
-const mg=$('map').getContext('2d');
-const paintMap=()=>{mg.clearRect(0,0,392,288);mg.drawImage(floorC,6,8,380,271);mg.save();mg.translate(196,143.5);mg.scale(380/14,27.1);mg.strokeStyle=mg.fillStyle=INK;mg.lineWidth=.2;mg.lineCap='square';mg.beginPath();for(const [a,b,c,d] of SOLID){mg.moveTo(a,b);mg.lineTo(c,d)}mg.stroke();const z=Math.min(S.z,5);mg.beginPath();mg.arc(S.x,z,.3,0,7);mg.fill();mg.beginPath();mg.moveTo(S.x-Math.sin(S.yaw)*.9,z-Math.cos(S.yaw)*.9);for(const q of [.6,-.6])mg.lineTo(S.x-Math.sin(S.yaw+q)*.28,z-Math.cos(S.yaw+q)*.28);mg.fill();mg.restore()};
-
+const rays=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:ONE,side:THREE.DoubleSide}));rays.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(folk.length*18),3));rays.frustumCulled=false;scene.add(rays);
+const mapC=document.createElement('canvas');mapC.width=380;mapC.height=271;const mf=mapC.getContext('2d');let stale=true;
+const paintFloor=()=>{for(const [g,s,w,h] of [[fg,80,1120,800],[mf,27.14,380,271]]){const big=g===fg;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle=big?'#000':'#e9e9e5';g.fillRect(0,0,w,h);g.setTransform(s,0,0,s,w/2,h/2);g.fillStyle=big?'#fff':ONE;for(const f of folk){if(f.a<.01)continue;g.globalAlpha=.6*f.a*S.glow;g.beginPath();f.poly.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.closePath();g.fill()}g.globalAlpha=1}floorT.needsUpdate=true};
+const mgx=$('map').getContext('2d');
+const paintMap=()=>{const mg=mgx;mg.clearRect(0,0,392,288);mg.drawImage(mapC,6,8,380,271);mg.save();mg.translate(196,143.5);mg.scale(380/14,27.1);mg.strokeStyle=mg.fillStyle=INK;mg.lineWidth=.2;mg.lineCap='square';mg.beginPath();for(const [a,b,c,d] of SOLID){mg.moveTo(a,b);mg.lineTo(c,d)}mg.stroke();const z=Math.min(S.z,5);mg.beginPath();mg.arc(S.x,z,.3,0,7);mg.fill();mg.beginPath();mg.moveTo(S.x-sin(S.yaw)*.9,z-cos(S.yaw)*.9);for(const q of [.6,-.6])mg.lineTo(S.x-sin(S.yaw+q)*.28,z-cos(S.yaw+q)*.28);mg.fill();mg.restore()};
 const size=()=>{renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
 
 /* ---------- 声音：很轻 ---------- */
@@ -284,6 +484,7 @@ function sound(){if(ac){ac.resume();return}const A=window.AudioContext||window.w
 function beep(f,when=0,len=.12,vol=.2){if(!ac)return;const t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0005,t+len);o.connect(g);g.connect(master);o.start(t);o.stop(t+len+.03)}
 const latch=()=>{for(const w of [0,.12,.3,.4])beep(260+w*200,w,.07,.22)};
 
+
 /* ---------- 剧情 ---------- */
 const jobs=[],GONE={},EL=$('line'),SP=EL.firstElementChild,hint=s=>$('how').textContent=s||'';let queue=Promise.resolve();
 const until=(test,fn=()=>{})=>{const run=S.run;return new Promise((ok,no)=>jobs.push({test,fn,run,ok:()=>run===S.run?ok():no(GONE)}))};
@@ -291,36 +492,49 @@ const tween=(sec,fn=()=>{})=>{const a=S.t;return until(()=>S.t-a>=sec,()=>fn(cla
 const hush=()=>EL.classList.remove('show');
 const say=(...ii)=>{for(const i of ii)queue=queue.then(async()=>{hush();await wait(.32);SP.textContent=LINES[i];EL.classList.add('show');await wait(i===38?5.5:i>33&&i<38?1.15:1.25+Math.min(LINES[i].length,30)*.1)});queue.catch(()=>{});return queue};
 const look=(x,z,sec=1.7)=>{S.face={x,z,end:S.t+sec}};
-const go=async(o,pts,v=1.5)=>{for(const [x,z] of pts){const x0=o.x,z0=o.z,n=Math.hypot(x-x0,z-z0);o.act='walk';o.m=((x-x0)*Math.cos(S.yaw)-(z-z0)*Math.sin(S.yaw))<0?-1:1;await tween(n/v,t=>{o.x=mix(x0,x,t);o.z=mix(z0,z,t)})}o.act='idle'};
+
 const swing=(k,v,sec=.8)=>{const a=S[k];return tween(sec,t=>S[k]=mix(a,v,ease(t)))};
-const ORDER=[2,14,17,8,22,4,11,19,1,6,16,20,9,13,0,23,5,12,18,3,21,7,10,15];let joined=0;
-const join=n=>{while(joined<Math.min(n,ORDER.length)){const f=folk[ORDER[joined++]];f.on=true;f.run=0;beep(520+joined*9,0,.35,.05)}};
+const ORDER=[14,15,17,8,22,4,11,19,1,6,16,20,9,13,0,23,5,12,18,3,21,7,10,2];let joined=0;
+const join=n=>{while(joined<Math.min(n,ORDER.length)){const f=folk[ORDER[joined++]];f.on=true;beep(520+joined*9,0,.35,.05)}};
 const veil=v=>$('veil').style.opacity=v;
+/* 自己走过去、看过去：镜头替我走的时候用 */
+const stroll=async(pts,v=1.5)=>{for(const [x,z] of pts){const x0=S.x,z0=S.z,n=hypot(x-x0,z-z0);if(n<.02)continue;await tween(n/v,t=>{S.x=mix(x0,x,t);S.z=mix(z0,z,t);S.walked+=0})}};
+const aim=(x,z,pitch,sec=.8)=>{const y0=S.yaw,p0=S.pitch,d=wrap(Math.atan2(-(x-S.x),-(z-S.z))-y0);S.face=null;return tween(sec,t=>{S.yaw=y0+d*ease(t);S.pitch=mix(p0,pitch,ease(t))})};
+const wayTo=(pts,v)=>{/* 一边走一边把脸转向前方 */let on=true;const run=stroll(pts,v).then(()=>on=false);until(()=>!on,()=>{}).catch(()=>{});return run};
+const carry=(w,ob)=>{HOLD.clear();if(ob)HOLD.add(ob);me.w=w;grab(w)};
 async function story(){
   /* 看房 */
-  S.on=true;await say(0,1);latch();await swing('door',1);const inn=go(lord,[[-2.95,4.4],[-3.1,1.2]]);say(2);hint('往前走');await until(()=>S.z<4.6);hint();
-  await inn;say(3,4);await go(lord,[[-4.6,-4.35]]);await until(()=>S.z<1.8);say(5);await queue;lord.act='point';lord.m=-1;say(6);look(-4.9,-6);await swing('sash',1,1.1);lord.act='idle';await go(lord,[[-.75,-3.3]],2);lord.m=-1;
-  folk[1].on=true;await say(7);look(-6,-11);await say(8,9,10);const f=folk[1];f.on=false;f.leave=true;say(11);await tween(1.4,t=>f.run=t);f.leave=false;f.run=0;
-  await say(12,13);say(14);await go(lord,[[-1.6,1.4],[-2.95,3.9],[-2.95,6.6]],1.9);await swing('door',0);latch();lord.on=false;await queue;
-  /* 收拾 */
-  bag.visible=true;bag.position.set(4.85,0,-1.25);say(15);hint('去右边里面的房间');await until(()=>S.x>1.5&&S.z<.4);hint();await queue;look(6.3,-.3);await say(16);join(2);look(X+FAR,-2.5);await say(17,18,19,20);
+  S.on=true;place(lord,-2.52,5.58,PI);lord.say=0;lord.turn=0;lord.hn={right:{on:1,k:1,at:()=>[-2.475,.965,5.15],pole:[-1,-.7,-.2],f:[.12,.0,.99],b:[-.85,.45,.1],curl:[[1.0,1.2,.6]]}};key.visible=true;lord.say=1;await say(0);lord.say=0;await say(1);latch();lord.hn.right.on=0;await wait(.25);await swing('door',1);
+  const inn=send(lord,[[-2.75,4.3],[-3.75,3.2],[-3.95,1.4]]).then(()=>turnTo(lord,-2.9,6));lord.say=1;say(2);hint('往前走');await until(()=>S.z<4.6);lord.say=0;hint();
+  await inn;say(3,4);await send(lord,[[-4.9,-1.5],[SX+.023-.20,-4.44]]);lord.want=PI;if(S.z>=2.4)hint('再往里走走');await until(()=>S.z<2.4);hint();lord.say=1;say(5);await queue;lord.say=0;say(6);look(-4.9,-6);lord.lock=1;lord.want=PI;lord.turn=0;await wait(1.0);lord.hn={right:{on:1,sec:.6,at:()=>[SX+.045+S.sash*SW,1.17,-4.80],pole:[-1,-.6,-.2],f:[.25,.15,.95],b:[-.95,.1,.2],curl:[[.8,1.1,.6]]}};await wait(.65);
+  {const x0=lord.g.position.x;lord.side=1;await tween(2.1,t=>{S.sash=ease(t);lord.g.position.x=x0+S.sash*SW});lord.side=0}lord.hn.right.on=0;await wait(.4);lord.lock=0;await send(lord,[[-3.9,-3.4],[-2.3,-3.3]]);turnTo(lord,-5,-4.4);
+  folk[1].on=true;S.near=1;look(-6,-11);await say(7);await say(8,9,10);folk[1].on=false;say(11);await until(()=>!folk[1].P.g.visible);S.near=0;
+  await say(12,13);lord.say=1;await wait(.8);lord.say=0;say(14);const off=send(lord,[[-4.1,-1.2],[-4.0,2.6],[-2.95,4.0],[-2.95,6.4]],1.4);await off;await swing('door',0);latch();send(lord,[[-2.95,10.6],[-12,11.9],[-24,12.1]],1.4).then(()=>lord.g.visible=false).catch(()=>{});await queue;
+  /* 收拾：从箱子里抱出叠好的衣服，放进小柜子 */
+  bag.visible=true;basket.visible=true;say(15);hint('去右边里面的房间');await until(()=>S.x>1.75&&S.z<.4);hint();S.on=false;aim(5.0,-1.4,-.25,1.2);if(S.x<4)await stroll([[2.0,-2.2],[4.3,-2.35]],1.7);aim(PILE[0],PILE[2],-.2,.5);await stroll([[PILE[0],PILE[2]-.50]],1.5);await aim(PILE[0],PILE[2]+.4,-.72,.6);
+  carry(.17);me.lift=-.55;me.on=1;await tween(.9,t=>{S.sit=.86*ease(t);me.lift=mix(-.55,0,ease(clamp(t*1.5-.5,0,1)))});pileBag.visible=false;carry(.15,pileHand);await wait(.25);await tween(.8,t=>{S.sit=.86*(1-ease(t));S.pitch=mix(-.72,-.45,ease(t))});
+  say(16);aim(6.1,-.6,-.42,.7);await stroll([[5.75,-2.0]],1.3);aim(6.1,.3,-.45,.7);await stroll([[6.12,-.78]],1.3);await aim(6.12,.4,-.5,.3);await tween(.6,t=>{S.sit=.22*ease(t);S.z=mix(-.78,-.41,ease(t));me.push=.12*ease(t)});pileHand.visible=false;pileShelf.visible=true;await tween(.55,t=>{me.push=.12*(1-ease(t));me.lift=-.55*ease(clamp(t*1.4-.4,0,1));S.z=mix(-.41,-.74,ease(t))});me.on=0;await tween(.4,t=>S.sit=.22*(1-ease(t)));
+  join(2);await queue;await wait(.2);aim(X+FAR,-2.4,.14,1.1);await stroll([[6.28,-1.72]],1.0);await aim(X+FAR,-2.5,.14,.4);S.on=true;S.near=1;await say(17,18);S.near=0;await say(19,20);
   S.map=true;S.want=7;S.every=2.2;S.walked=0;hint('到处走走看');say(21);await until(()=>S.walked>5);await queue;say(22);S.want=13;await queue;say(23);S.want=18;S.every=1.1;await queue;
   /* 逃 */
-  say(24);hint('去开大门');await until(()=>Math.hypot(S.x+2.95,S.z-5)<1.15);hint();look(-2.95,6);latch();await tween(.6,t=>S.door=Math.sin(t*Math.PI*4)*.02);S.door=0;latch();await say(25,26,27);
+  say(24);hint('去开大门');await until(()=>hypot(S.x+2.95,S.z-5)<1.15);hint();look(-2.95,6);latch();await tween(.6,t=>S.door=-abs(sin(t*PI*4))*.012);S.door=0;latch();await say(25,26,27);
   S.want=24;S.every=.35;say(28,29);hint('找到没有黄色的地方');await until(()=>joined>=24&&S.dark>.9);hint();
-  await say(30);food.visible=true;await say(31);say(32);await wait(1);S.on=false;look(3.6,1.15,3);say(33);await tween(2.2,t=>S.sit=ease(t));await say(34,35,36,37,38);
+  /* 去厨房把吃的都抱来，再跑回角落 */
+  await say(30);S.on=false;say(31);aim(3.4,1.2,0,.5);await stroll([[2.35,1.38],[3.28,1.2]],2.4);aim(3.22,4.6,-.25,.7);await stroll([[3.32,2.4],[FOOD[0],FOOD[2]-.5]],2.5);await aim(FOOD[0],FOOD[2]+.3,-.62,.4);
+  carry(.23);me.lift=-.5;me.on=1;await tween(.6,t=>{me.lift=mix(-.5,0,ease(t));S.sit=.06*ease(t)});HOLD.clear();HOLD.attach(basket);await wait(.15);say(32);await tween(.4,t=>{S.sit=.06*(1-ease(t));S.pitch=mix(-.62,-.42,t)});S.fast=1;aim(3.3,1.1,-.4,.55);await stroll([[3.32,2.2]],3.6);aim(1.8,1.3,-.4,.45);await stroll([[3.2,1.15],[2.25,1.40]],3.6);await aim(2.25,3,-.72,.45);await tween(.7,t=>{S.sit=.98*ease(t);S.z=mix(1.40,1.52,t)});scene.attach(basket);basket.position.y=0;await tween(.5,t=>me.lift=-.6*ease(t));me.on=0;
+  aim(3.6,1.15,-.1,1.3);say(33);{const x0=S.x,z0=S.z;await tween(1.8,t=>{S.x=mix(x0,1.62,ease(t));S.z=mix(z0,1.62,ease(t));S.sit=mix(.98,1.12,t)})}S.quake=1;await say(34,35,36,37,38);
   /* 数日 */
-  say(39);for(let k=0;k<3;k++){await tween(.75,t=>{S.glow=1-ease(t);stale=true});await wait(.2);await tween(.75,t=>{S.glow=ease(t);stale=true})}await queue;
-  latch();await say(40,41,42,43);Object.assign(lord,{on:true,x:-1.6,z:2.9,m:-1,act:'idle'});mate.on=true;latch();swing('door',1);await say(44);
-  await tween(.9,t=>S.sit=1-ease(t));S.on=true;S.fast=1.75;look(3.4,1.1,1.2);say(45);hint('跑向大门');await until(()=>S.x<.2&&S.z>2.6);lord.act='point';await until(()=>S.z>4.5&&S.x<-2);hint();beep(150,0,.5,.16);say(46);
+  say(39);for(let k=0;k<3;k++){await tween(.9,t=>{S.glow=1-ease(t);stale=true});eat(k);await wait(.3);await tween(.9,t=>{S.glow=ease(t);stale=true})}await queue;
+  latch();await say(40,41,42,43);place(lord,-2.7,6.5,PI);place(mate,-3.1,7.5,PI);lord.hn=null;key.visible=false;latch();await swing('door',1);send(lord,[[-3.0,4.4],[-4.3,3.5]],1.2).then(()=>turnTo(lord,0,3.8)).catch(()=>{});send(mate,[[-2.95,4.6],[-3.9,2.7],[-4.7,2.3]],1.2).then(()=>turnTo(mate,0,3.8)).catch(()=>{});await say(44);
+  S.quake=0;await tween(.9,t=>S.sit=1.12*(1-ease(t)));S.on=true;S.fast=1.75;look(3.4,1.1,1.2);say(45);hint('跑向大门');S.chase=1;await until(()=>S.x<.2&&S.z>2.6);lord.hn={right:{on:1,sec:.35,at:()=>[S.x,1.35,S.z],pole:[-1,-.6,-.2],f:[.0,.05,1],b:[-.3,.9,0],curl:[[1.1,1.2,.6]]}};await until(()=>S.z>4.5&&S.x<-2);hint('继续跑出去');beep(150,0,.5,.16);say(46);
   /* 同一种黄色，这次是阳光 */
-  await until(()=>S.z>6.6);S.map=false;say(47);await tween(3.2,t=>veil(t*.94));root.classList.add('sun');S.on=false;veil(1);await say(48,49);say(50);await queue;
+  await until(()=>S.z>6.6);hint();S.map=false;say(47);await tween(3.2,t=>veil(t*.94));root.classList.add('sun');S.on=false;veil(1);await say(48,49);say(50);await queue;
   hush();if(ac)ac.suspend();root.classList.remove('sun');root.classList.add('dark');$('veil').style.background='#000';await wait(.5);await say(51);await wait(1.2);hush();await wait(.8);
   /* 俯瞰 */
-  S.out=true;ceil.visible=lamps.visible=city.visible=false;lord.on=mate.on=false;S.door=0;S.glow=1;for(const f of folk){f.on=true;f.a=1}stale=true;S.x=1.75;S.z=1.45;S.zm=2;root.classList.remove('dark');
+  S.chase=0;S.out=true;ceil.visible=lamps.visible=city.visible=false;lord.g.visible=mate.g.visible=false;S.door=0;S.glow=1;for(const f of folk){f.on=true;f.was=true;f.a=1;place(f.P,f.st[0],f.st[1],f.ry,f.y)}gather();crowd.visible=curl.g.visible=true;stale=true;S.x=1.75;S.z=1.45;S.zm=2;root.classList.remove('dark');
   $('walk').hidden=true;$('again').hidden=$('zin').hidden=$('zout').hidden=false;hint('拖动可以转动，滚轮或双指放大');await tween(1.6,t=>veil(1-t));await wait(.7);await tween(calm?.1:2.6,t=>{roof.position.y=ease(t)*26;S.lift=t});roof.visible=false;
 }
-function start(){sound();S.run++;jobs.length=0;queue=Promise.resolve();hush();Object.assign(S,START);joined=0;for(const f of folk){f.on=f.leave=false;f.a=f.run=0}Object.assign(lord,{x:-2.1,z:6,on:true,act:'idle',m:-1});mate.on=bag.visible=false;ceil.visible=lamps.visible=city.visible=roof.visible=stale=true;roof.position.y=0;food.visible=false;for(const b of bodies)b.visible=true;
+function start(){sound();S.run++;jobs.length=0;queue=Promise.resolve();hush();Object.assign(S,START,{quake:0,chase:0,near:0});joined=0;for(const f of folk){f.on=f.was=false;f.a=0;f.P.g.visible=false;f.P.mv=null;f.P.back=0}lord.g.visible=mate.g.visible=curl.g.visible=crowd.visible=false;lord.mv=mate.mv=null;lord.lock=lord.side=0;bag.visible=false;me.on=0;me.push=0;setFood();ceil.visible=lamps.visible=city.visible=roof.visible=stale=true;roof.position.y=0;for(const b of bodies)b.visible=true;
   root.classList.remove('sun','dark');$('veil').style.background='';veil(0);$('go').hidden=$('again').hidden=$('zin').hidden=$('zout').hidden=true;$('walk').hidden=$('mute').hidden=false;hint();document.activeElement.blur();story().catch(e=>{if(e!==GONE)throw e})}
 
 /* ---------- 操作 ---------- */
@@ -344,38 +558,43 @@ document.addEventListener('visibilitychange',()=>{if(ac&&!S.out)document.hidden?
 /* 碰到墙就沿墙滑 */
 function push(){for(let k=0;k<3;k++)for(const [a,b,c,d] of [...SOLID,...WIN,...BLOCK,...(S.door<.7?[DOOR]:[])]){const ux=c-a,uz=d-b,t=clamp(((S.x-a)*ux+(S.z-b)*uz)/(ux*ux+uz*uz),0,1),px=a+ux*t,pz=b+uz*t,n=Math.hypot(S.x-px,S.z-pz);if(n<RAD&&n>1e-6){S.x=px+(S.x-px)/n*RAD;S.z=pz+(S.z-pz)/n*RAD}}S.x=clamp(S.x,-9,9);S.z=clamp(S.z,-Z,10.5)}
 
-const tgt=new THREE.Vector3();let last=performance.now();
+
+const tgt=new THREE.Vector3(),ALLP=[lord,mate,...folk.map(f=>f.P)],vt=new V3();let last=performance.now();
+B_key();function B_key(){const h=lord.B.rightHand;h.add(key);key.position.set(-.085,-.02,.028)}
 function frame(now){
   requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000)*S.rate;last=now;S.t+=dt;
   for(const j of jobs.slice()){if(j.run===S.run){j.fn();if(!j.test())continue}jobs.splice(jobs.indexOf(j),1);j.ok()}
   if(joined<S.want&&(S.next-=dt)<=0){join(joined+1);S.next=S.every}
-  for(const f of folk){const to=f.on?1:0;if(f.a!==to){f.a=to>f.a?Math.min(1,f.a+dt*1.4):Math.max(0,f.a-dt*1.4);stale=true}}
+  for(const f of folk){const at=S.out?true:watcher(f,dt);if(S.out)watcher(f,dt);const to=f.on&&at?1:0;if(f.a!==to){f.a=to>f.a?Math.min(1,f.a+dt*1.4):Math.max(0,f.a-dt*1.4);stale=true}}
   if(stale){paintFloor();stale=false}
   const left=keys.has('ArrowLeft')||keys.has('KeyA'),right=keys.has('ArrowRight')||keys.has('KeyD');
   if(S.on){
     if(left||right){S.yaw+=(left?1.8:-1.8)*dt;S.face=null}
     let v=walking||keys.has('KeyW')||keys.has('ArrowUp')?1:keys.has('KeyS')||keys.has('ArrowDown')?-.6:0;
-    if(v){v*=2.1*S.fast*dt;const ox=S.x,oz=S.z;S.x-=Math.sin(S.yaw)*v;S.z-=Math.cos(S.yaw)*v;push();S.walked+=Math.hypot(S.x-ox,S.z-oz)}
+    if(v){v*=2.1*S.fast*dt;const ox=S.x,oz=S.z;S.x-=sin(S.yaw)*v;S.z-=cos(S.yaw)*v;push();S.walked+=hypot(S.x-ox,S.z-oz)}
   }else if(S.out&&(left||right))S.orb+=(left?-1:1)*dt;
   if(S.face){const a=wrap(Math.atan2(-(S.face.x-S.x),-(S.face.z-S.z))-S.yaw);S.yaw+=a*(1-Math.pow(.03,dt));S.pitch*=Math.pow(.05,dt);if(S.t>S.face.end)S.face=null}
+  if(S.chase&&!S.out){for(const P of [lord,mate])if(P.g.visible&&!P.mv){turnTo(P,S.x,S.z);P.turn=clamp(wrap(P.want-P.g.rotation.y),-.9,.9)}}
+  else if(lord.g.visible&&!lord.mv&&!lord.lock&&!(lord.hn&&lord.hn.right&&lord.hn.right.on)&&S.z<8){const a=wrap(Math.atan2(S.x-lord.g.position.x,S.z-lord.g.position.z)-lord.g.rotation.y);lord.turn=clamp(a,-.8,.8);if(abs(a)>1.0)lord.want=lord.g.rotation.y+a*.6}else lord.turn=0;
   /* 谁看得见你 */
   const P=rays.geometry.attributes.position.array;let n=0;
-  if(!S.out)for(const f of folk)if(f.a>.5&&sees(f.x,f.z,S.x,S.z)){P.set([f.x,f.y+1.55,f.z,S.x-Math.sin(S.yaw)*1.1,.55,S.z-Math.cos(S.yaw)*1.1],n*6);n++}
-  S.seen=n;S.dark=n?0:S.dark+dt;rays.geometry.setDrawRange(0,n*2);rays.geometry.attributes.position.needsUpdate=true;rays.visible=n>0;
-  leaf.rotation.y=S.door*1.75;sash.position.set(-5.4-1.2*S.sash,0,-Z);if(S.map)paintMap();$('map').classList.toggle('show',S.map);
+  if(!S.out)for(const f of folk)if(f.a>.5&&sees(f.x,f.z,S.x,S.z)){const [u,v]=FW[f.side],a=[f.x+u*.24,f.y+1.50,f.z+v*.24],b=[S.x-sin(S.yaw)*1.1,.55,S.z-cos(S.yaw)*1.1],w=.011,c=a.map((q,i)=>q),e=.006;P.set([a[0],a[1]-e,a[2],a[0],a[1]+e,a[2],b[0],b[1]+w,b[2],a[0],a[1]-e,a[2],b[0],b[1]+w,b[2],b[0],b[1]-w,b[2]],n*18);n++}
+  S.seen=n;S.dark=n?0:S.dark+dt;rays.geometry.setDrawRange(0,n*6);rays.geometry.attributes.position.needsUpdate=true;rays.visible=n>0;
+  leaf.rotation.y=S.door*1.75;sash.position.x=SX+S.sash*SW;if(S.map)paintMap();$('map').classList.toggle('show',S.map);
   /* 镜头 */
-  let yaw=S.yaw;
-  if(S.out){S.zm*=Math.pow(S.zt/S.zm,1-Math.pow(.02,dt/S.rate));const k=clamp(Math.log(S.zm)/Math.log(7),0,1),d=66/S.zm*Math.max(1,1.3/cam.aspect),az=.5+S.orb,el=mix(.92,1.22,k);yaw=az;bodies.forEach((b,i)=>b.visible=[-Math.cos(az),-Math.sin(az),Math.sin(az),Math.cos(az)][i]<.12);tgt.set(mix(0,1.9,k),mix(1,.4,k),mix(0,1.5,k));cam.position.set(tgt.x+Math.sin(az)*Math.cos(el)*d,tgt.y+Math.sin(el)*d,tgt.z+Math.cos(az)*Math.cos(el)*d);cam.fov=30;cam.near=1;cam.lookAt(tgt)}
-  else{const bob=calm?0:Math.sin(S.walked*4)*.018,q=S.sit*(calm?0:.004);cam.position.set(S.x+(Math.random()-.5)*q,mix(EYE,.72,S.sit)+bob,S.z);cam.rotation.set(S.pitch,S.yaw,0);cam.fov=cam.aspect<1?82:70;cam.near=.05}
-  cam.updateProjectionMatrix();
-  quad.count=dot.count=0;
-  for(const f of folk)if(f.a>.02||f.leave)cast.draw({x:f.x+(f.leave?f.run*1.05:0),y:f.y,z:f.z,ph:f.ph},f.leave?'walk':'look'+f.k,S.t,yaw);
-  if(S.out){for(const c of crowd)cast.draw(c,'look'+c.k,S.t,yaw);cast.draw({x:S.x,z:S.z},'curl',S.t,yaw)}
-  for(const o of [lord,mate])if(o.on)cast.draw(o,o.act,S.t,yaw);
-  for(const q of [quad,dot])q.instanceMatrix.needsUpdate=q.instanceColor.needsUpdate=true;
+  if(S.out){S.zm*=Math.pow(S.zt/S.zm,1-Math.pow(.02,dt/S.rate));const k=clamp(Math.log(S.zm)/Math.log(7),0,1),d=66/S.zm*Math.max(1,1.3/cam.aspect),az=.5+S.orb,el=mix(.92,1.22,k);bodies.forEach((b,i)=>b.visible=[-cos(az),-sin(az),sin(az),cos(az)][i]<.12);tgt.set(mix(0,1.9,k),mix(1,.4,k),mix(0,1.5,k));cam.position.set(tgt.x+sin(az)*cos(el)*d,tgt.y+sin(el)*d,tgt.z+cos(az)*cos(el)*d);cam.fov=30;cam.near=1;cam.lookAt(tgt)}
+  else{const bob=calm?0:sin(S.walked*4)*.018,q=S.quake&&!calm?.004:0;cam.position.set(S.x+(Math.random()-.5)*q,mix(EYE,.72,S.sit)+bob,S.z);cam.rotation.set(S.pitch,S.yaw,0);S.nz=(S.nz||0)+((S.near||0)-(S.nz||0))*(1-Math.exp(-dt*1.6));cam.fov=(cam.aspect<1?82:70)-S.nz*(cam.aspect<1?30:27);cam.near=.05}
+  if(S.cam){const c=S.cam;cam.position.set(c[0],c[1],c[2]);cam.rotation.set(c[4],c[3],0);cam.fov=c[5]||60;cam.near=.05}
+  cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  me.g.visible=!!me.on&&!S.out;if(me.on){const y=mix(EYE,.72,S.sit)-EYE,h=S.yaw+PI,b=.03;me.g.position.set(S.x+sin(h)*b,y+(me.lift||0),S.z+cos(h)*b);me.g.rotation.y=h;HOLD.position.z=.46+(me.push||0);if(me.w)grab(me.w)}
+  ALLP.forEach((Q,i)=>{if(!Q.g.visible)return;/* 不在视野里的人只走路，不画 */vt.copy(Q.g.position);vt.y+=.9;const away=vt.distanceTo(cam.position);vt.project(cam);const off=away>3&&(vt.z>1||abs(vt.x)>1.25||abs(vt.y)>1.7);Q.m.visible=!off;if(!off||Q.mv)animate(Q,dt,S.t,i)});
+  if(curl.g.visible&&!calm){curl.B.chest.rotation.z=sin(S.t*31)*.004;curl.m.position.x=sin(S.t*37)*.0015}
   renderer.render(scene,cam);
 }
+/* 封面用的模型 */
+S.bake=()=>{const v=new V3(),W=new THREE.Color('#fff'),K=new THREE.Color(INK),hex=t=>W.clone().lerp(K,Math.round(t*20)/20).getHexString(),take=(o,g,big)=>{g.updateMatrixWorld(true);g.traverse(m=>{if(!m.geometry||m.isPoints)return;const tn=m.geometry.attributes.tn,ln=m.isLineSegments;if(!tn&&m.material.tone==null)return;if(ln&&(m.material.tone!==1||big))return;if(tn){if(m.material.side===THREE.BackSide)return;const b=new THREE.Box3().setFromObject(m).getSize(v);if(Math.max(b.x,b.y,b.z)<.95)return}else if(big)return;const p=m.geometry.attributes.position,q=ln?6:9;for(let i=0;i<p.count;i+=q/3){const a=[];for(let j=0;j<q/3;j++){v.fromBufferAttribute(p,i+j).applyMatrix4(m.matrixWorld);a.push(v.x,v.y,v.z)}if(ln)o.l.push(...a);else{o.t.push(...a);o.c.push(hex(tn?tn.getX(i):m.material.tone))}}})},N=()=>({t:[],c:[],l:[]}),body=N(),rf=N();take(body,NW);take(body,HG,1);take(body,scene.getObjectByName('porch'));take(body,leaf);take(body,sash);take(rf,roof);return{body,roof:rf}};
 requestAnimationFrame(frame);
+
 }
 </script>
 <script>document.getElementById('all').addEventListener('click',e=>{if(window.name==='dream'&&parent!==self){e.preventDefault();parent.postMessage('all-dreams','*')}})</script>
